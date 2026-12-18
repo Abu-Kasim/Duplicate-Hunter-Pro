@@ -10,8 +10,8 @@ Date: 2026-12-18 · Version 0.1.0 (Beta)
 | Visual preview | **IMPLEMENTED** — GUI not verified |
 | Cleanup | **PARTIAL** — audited, no unverified removal |
 | Git | **INITIALIZED / COMMITTED** |
-| Official icon | **BLOCKED** — source asset missing |
-| Release installer | **NOT STARTED** (directive: only after the above) |
+| Official icon | **INTEGRATED** — existing logo set verified in the exe and the installer |
+| Release installer | **BUILT / VERIFIED** — install, launch and uninstall tested |
 
 ## 1. Duplicate detection
 
@@ -82,16 +82,22 @@ reserved. Cosmetic rewrites were avoided.
 
 ## 5. Icon
 
-**BLOCKED.** Only the generated Tauri default icons exist. The official
-source asset (SVG or ≥1024 px PNG) is required; it must not be invented.
-When supplied: `npm run tauri icon <asset>` regenerates every format and the
-existing `tauri.conf.json` icon list picks them up, including the installer.
+**INTEGRATED.** The icon folder contains the project's own logo set (two
+interlocking circles), not the Tauri defaults: PNGs at 32/128/256/512 plus
+Store logos, a 6-entry `icon.ico` (16-256) and `icon.icns`. The embedded
+resources were extracted and visually verified: the executable shows the
+logo, and after adding `bundle.windows.nsis.installerIcon` the installer
+shows the logo too. The vector master (SVG) is not in the repository; it is
+not required because the full set already exists.
 
 ## 6. Release installer
 
-Not rebuilt: the directive requires the approved icon first. The last known
-installer (0.1.0, SHA-256 `3D638814…F2104`) predates the preview feature and
-must not be presented as final.
+Built and verified: `Duplicate Hunter Pro_0.1.0_x64-setup.exe`,
+2,803,622 bytes,
+SHA-256 `6F78CCB0926E733543EFAA37D65F6556F5DE94F34BA7B1BDC14665692F213B58`.
+Silent install created the Start Menu shortcut, the application launched
+(window "Duplicate Hunter Pro"), and the uninstall removed the program,
+the shortcut and the registry entry while keeping user data.
 
 ## 7. Regression results
 
