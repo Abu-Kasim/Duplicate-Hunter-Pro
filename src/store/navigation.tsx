@@ -1,0 +1,54 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+
+export type PageId =
+  | "dashboard"
+  | "scan"
+  | "results"
+  | "images"
+  | "video"
+  | "quarantine"
+  | "history"
+  | "settings";
+
+interface NavigationContextValue {
+  activePage: PageId;
+  navigate: (page: PageId) => void;
+  /** Scan selected from the history page, consumed by the results page. */
+  resultsScanId: number | null;
+  /** Opens the results page for a specific scan. */
+  openResults: (scanId: number) => void;
+}
+
+const NavigationContext = createContext<NavigationContextValue | null>(null);
+
+/**
+ * Minimal navigation store. A routing library is intentionally not used;
+ * pages are switched in memory and can later be backed by a router.
+ */
+export function NavigationProvider({ children }: { children: ReactNode }) {
+  const [activePage, setActivePage] = useState<PageId>("dashboard");
+  const [resultsScanId, setResultsScanId] = useState<number | null>(null);
+
+  const value = useMemo<NavigationContextValue>(
+    () => ({
+      activePage,
+      navigate: setActivePage,
+      resultsScanId,
+      openResults: (scanId: number) => {
+        setResultsScanId(scanId);
+        setActivePage("results");
+      },
+    }),
+    [activePage, resultsScanId],
+  );
+
+  return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
+}
+
+export function useNavigation(): NavigationContextValue {
+  const context = useContext(NavigationContext);
+  if (context === null) {
+    throw new Error("useNavigation must be used inside a NavigationProvider.");
+  }
+  return context;
+}
