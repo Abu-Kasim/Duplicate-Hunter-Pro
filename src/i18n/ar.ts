@@ -223,6 +223,7 @@ export const ar: Record<TranslationKey, string> = {
   "preview.accessDenied": "تعذر الوصول إلى الملف.",
   "preview.tooLarge": "الملف أكبر من حد المعاينة.",
   "preview.corrupted": "الملف تالف أو ليس صورة صالحة",
+  "preview.codecUnsupported": "ترميز هذا الملف غير مدعوم في المشغل المدمج.",
 
   "drive.fixed": "قرص محلي",
   "drive.removable": "قابل للإزالة",

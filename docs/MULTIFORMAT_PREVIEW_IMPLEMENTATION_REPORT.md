@@ -168,8 +168,74 @@ installed Tauri application before any format is marked SUPPORTED.
 | Phase | State |
 | --- | --- |
 | A Audit and matrix | COMPLETE (this document) |
-| B Video and audio | NOT STARTED |
+| B Video and audio | IMPLEMENTED · UNIT TESTED · INTEGRATION TESTED (backend) · WebView2 playback pending owner |
 | C PDF | NOT STARTED |
 | D Office | NOT STARTED |
 | E Unified dialog | NOT STARTED |
 | F Security, performance, regression | NOT STARTED |
+
+## Phase B report - secure streaming protocol (appended after Phase A)
+
+Delivered:
+
+- `src-tauri/src/preview/media.rs`: the `dhpmedia` stream serving logic.
+  - Only a database `file_id` is accepted; the path is resolved from the
+    database (no frontend filesystem access).
+  - Format allowlist (Video: mp4, webm, mov, avi, mkv; Audio: mp3, wav, flac,
+    ogg, m4a); anything else is 403.
+  - HTTP Range support (single range, suffix ranges, clamped), `206` with
+    `Content-Range`, `416` for unsatisfiable ranges.
+  - **Every response is capped at 16 MiB** (`MAX_CHUNK_BYTES`), so an 8 GiB
+    video is never loaded into memory even if the player requests the whole
+    file.
+  - Byte limits: video 8 GiB, audio 1 GiB (owner-approved); oversized files
+    are refused with 413 before reading.
+  - The file handle is dropped when the response is built.
+- `src-tauri/src/lib.rs`: `register_uri_scheme_protocol("dhpmedia", ...)`
+  bridging requests to `serve_media` through `AppState`.
+- `src-tauri/tauri.conf.json`: CSP `media-src 'self' http://dhpmedia.localhost`.
+- `src-tauri/src/preview/mod.rs`: `PreviewContent::Media { mediaKind, mime,
+  url, extension }` classification; `media_url(file_id)` per platform.
+- Frontend: `src/components/MediaViewer.tsx` (`<video>`/`<audio controls>`
+  with play/pause/seek/volume/fullscreen from the native controls, error
+  state for unsupported codecs, and cleanup that pauses, removes `src` and
+  reloads empty on file change or unmount), `src/utils/previewKind.ts`
+  (+ Vitest).
+
+Actual test results (commands executed):
+
+- `cargo test --lib media_tests`: 2 passed - real 100 kB MP3-named file in a
+  real SQLite database: classification, full body with `audio/mpeg`,
+  `bytes=10-19` slice equality, open-ended range, 416, unknown id 404; plus
+  allowlist refusal (`exe`), missing file 404 and a sparse file above the
+  audio limit → 413.
+- `cargo test --lib media`: 2 passed - range parsing/clamping/errors and the
+  allowlist.
+- `npm test`: 11 passed (new `viewerKindFor` mapping test).
+- Full suite: `cargo test` → **141 passed, 0 failed**; `npm run typecheck`,
+  `npm run build` OK; `cargo fmt --check` and `cargo check` clean.
+
+Status per the strict rules:
+
+| Level | State |
+| --- | --- |
+| Implemented | Yes |
+| Unit Tested | Yes |
+| Integration Tested | Yes (in-process protocol logic with a real database and real files) |
+| WebView2 Verified | **No** - actual playback needs the owner |
+| Owner GUI Verified | **No** |
+
+Codec limitations: no transcoding. MP4 (H.264/AAC) and WebM are expected to
+play in WebView2; MOV plays only if its codecs are supported; AVI and MKV are
+expected to be refused by the element and then show the explicit message.
+Extension recognition is not support - the media element decides.
+
+Open issues:
+
+1. Playback of a real video/audio in the WebView2 window is unverified.
+2. Chromium may request a huge range first; the 16 MiB cap is served as a
+   shorter 206. It should re-request, but this must be confirmed by actual
+   playback.
+3. No real AVI/MKV fixtures were committed; expected-unsupported formats are
+   documented rather than pretended.
+

@@ -5,6 +5,7 @@
 export type PreviewContent =
   | { kind: "image"; mime: string; dataBase64: string }
   | { kind: "text"; content: string; truncated: boolean }
+  | { kind: "media"; mediaKind: "video" | "audio"; mime: string; url: string; extension: string }
   | { kind: "unsupported"; extension: string | null }
   | { kind: "missing" }
   | { kind: "access_denied" }

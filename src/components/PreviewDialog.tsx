@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "./Button";
+import { MediaViewer } from "./MediaViewer";
 import { useI18n } from "../i18n";
 import { getFilePreview } from "../services/previewService";
 import type { FilePreview } from "../types/preview";
@@ -95,6 +96,8 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
           )}
         </div>
       );
+    case "media":
+      return <MediaViewer preview={preview} />;
     case "unsupported":
       return (
         <p className="text-xs text-text-secondary">

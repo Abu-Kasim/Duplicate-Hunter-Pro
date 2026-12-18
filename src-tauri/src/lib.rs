@@ -31,6 +31,32 @@ use crate::state::{AppState, ScanManager};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .register_uri_scheme_protocol("dhpmedia", |context, request| {
+            // Only a database file id crosses the boundary; the path comes
+            // from the database inside serve_media.
+            let app_handle = context.app_handle();
+            let state = app_handle.state::<AppState>();
+            let requested = request.uri().path().trim_matches('/').parse::<i64>().ok();
+            let range = request
+                .headers()
+                .get("range")
+                .and_then(|value| value.to_str().ok());
+
+            let Some(file_id) = requested else {
+                return tauri::http::Response::builder()
+                    .status(400)
+                    .body(b"invalid file id".to_vec())
+                    .expect("static response");
+            };
+
+            match crate::preview::media::serve_media(&state.database, file_id, range) {
+                Ok(response) => response,
+                Err(error) => tauri::http::Response::builder()
+                    .status(500)
+                    .body(error.to_string().into_bytes())
+                    .expect("static response"),
+            }
+        })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let database = Database::open(data_dir.join("dhp.sqlite3"))?;

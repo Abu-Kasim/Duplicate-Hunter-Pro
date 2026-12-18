@@ -22,6 +22,8 @@ use serde::{Deserialize, Serialize as SerializeDerive};
 use crate::database::repository::Repository;
 use crate::database::{Database, DatabaseError};
 
+pub mod media;
+
 /// Hard limits applied to every preview.
 #[derive(Debug, Clone, Copy)]
 pub struct PreviewLimits {
@@ -69,6 +71,14 @@ pub enum PreviewContent {
     Text {
         content: String,
         truncated: bool,
+    },
+    Media {
+        /// Video or audio.
+        media_kind: media::MediaKind,
+        mime: String,
+        /// Stream URL (custom Tauri protocol, carries only the file id).
+        url: String,
+        extension: String,
     },
     Unsupported {
         extension: Option<String>,
@@ -138,6 +148,49 @@ pub fn preview_file(database: &Database, file_id: i64) -> Result<FilePreview, Pr
     };
 
     let path = Path::new(&file.path);
+
+    // Media files are streamed through the dhpmedia protocol instead of being
+    // loaded into memory.
+    let extension = file
+        .extension
+        .as_deref()
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if let Some(kind) = media::media_kind(&extension) {
+        let size = fs::metadata(path)
+            .map(|metadata| metadata.len())
+            .unwrap_or(file.size);
+        let limit = match kind {
+            media::MediaKind::Video => media::MAX_VIDEO_BYTES,
+            media::MediaKind::Audio => media::MAX_AUDIO_BYTES,
+        };
+        let content = match fs::metadata(path) {
+            Ok(metadata) if metadata.is_file() && metadata.len() <= limit => {
+                PreviewContent::Media {
+                    media_kind: kind,
+                    mime: media::mime_for_extension(&extension).to_string(),
+                    url: media_url(file.id),
+                    extension: extension.clone(),
+                }
+            }
+            Ok(metadata) if metadata.is_file() => PreviewContent::TooLarge {
+                size: metadata.len(),
+                limit,
+            },
+            Ok(_) => PreviewContent::Unsupported {
+                extension: Some(extension),
+            },
+            Err(error) => classify_io_error(&error),
+        };
+        return Ok(FilePreview {
+            file_id: file.id,
+            path: file.path,
+            name: file.name,
+            size,
+            content,
+        });
+    }
+
     let content = preview_path(path, &PreviewLimits::default());
     let size = fs::metadata(path)
         .map(|metadata| metadata.len())
@@ -307,6 +360,17 @@ fn classify_io_error(error: &io::Error) -> PreviewContent {
             },
         },
     }
+}
+
+#[cfg(windows)]
+fn media_url(file_id: i64) -> String {
+    // Tauri maps custom schemes to http://<scheme>.localhost on Windows.
+    format!("http://dhpmedia.localhost/{file_id}")
+}
+
+#[cfg(not(windows))]
+fn media_url(file_id: i64) -> String {
+    format!("dhpmedia://localhost/{file_id}")
 }
 
 fn is_image_extension(extension: Option<&str>) -> bool {
@@ -587,5 +651,133 @@ mod benchmarks {
             }
             other => panic!("unexpected preview: {other:?}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod media_tests {
+    use super::*;
+    use crate::models::scan::{FileScanStatus, NewFileEntry, ScanConfig};
+    use media::MediaKind;
+    use tauri::http::StatusCode;
+    use tempfile::tempdir;
+
+    fn insert_file(database: &Database, path: &Path, extension: &str, size: u64) -> i64 {
+        let connection = database.connection().expect("lock database");
+        let repository = Repository::new(&connection);
+        let session = repository
+            .create_scan_session(&ScanConfig::default(), 1)
+            .expect("session");
+        repository
+            .insert_file(
+                session.id,
+                &NewFileEntry {
+                    path: path.display().to_string(),
+                    name: path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().to_string())
+                        .unwrap_or_default(),
+                    extension: Some(extension.to_string()),
+                    size,
+                    modified_at: None,
+                    created_at: None,
+                    blake3_hash: None,
+                    file_identity: None,
+                    scan_status: FileScanStatus::Pending,
+                },
+            )
+            .expect("insert")
+    }
+
+    #[test]
+    fn media_files_are_classified_and_streamed_with_ranges() {
+        let directory = tempdir().expect("temp dir");
+        let database = Database::open(directory.path().join("media.sqlite3")).expect("open");
+        let path = directory.path().join("song.mp3");
+        let content: Vec<u8> = (0..100_000u32).map(|value| (value % 251) as u8).collect();
+        fs::write(&path, &content).expect("write");
+        let file_id = insert_file(&database, &path, "mp3", content.len() as u64);
+
+        // Classification goes through the database row.
+        let preview = preview_file(&database, file_id).expect("preview");
+        match preview.content {
+            PreviewContent::Media {
+                media_kind,
+                ref url,
+                ..
+            } => {
+                assert_eq!(media_kind, MediaKind::Audio);
+                assert!(url.ends_with(&file_id.to_string()));
+            }
+            other => panic!("unexpected: {other:?}"),
+        }
+
+        // Full body for small files, with the container MIME type.
+        let response = media::serve_media(&database, file_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.body().len(), content.len());
+        assert_eq!(
+            response
+                .headers()
+                .get("content-type")
+                .and_then(|value| value.to_str().ok()),
+            Some("audio/mpeg")
+        );
+
+        // Range request returns exactly the requested bytes.
+        let response = media::serve_media(&database, file_id, Some("bytes=10-19")).expect("serve");
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.body(), &content[10..20]);
+        let expected_range = format!("bytes 10-19/{}", content.len());
+        assert_eq!(
+            response
+                .headers()
+                .get("content-range")
+                .and_then(|value| value.to_str().ok()),
+            Some(expected_range.as_str())
+        );
+
+        // Open-ended range is capped, not read fully.
+        let response = media::serve_media(&database, file_id, Some("bytes=0-")).expect("serve");
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.body().len(), content.len());
+
+        // Unsatisfiable range.
+        let response =
+            media::serve_media(&database, file_id, Some("bytes=999999-")).expect("serve");
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+
+        // Unknown id never reveals anything.
+        let response = media::serve_media(&database, 999, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn media_serving_enforces_allowlist_and_limits() {
+        let directory = tempdir().expect("temp dir");
+        let database = Database::open(directory.path().join("limits.sqlite3")).expect("open");
+
+        // A non-media extension is refused even if the file exists.
+        let executable = directory.path().join("tool.exe");
+        fs::write(&executable, b"MZ").expect("write");
+        let executable_id = insert_file(&database, &executable, "exe", 2);
+        let response = media::serve_media(&database, executable_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+        // A row whose file no longer exists.
+        let missing = directory.path().join("gone.mp3");
+        let missing_id = insert_file(&database, &missing, "mp3", 10);
+        let response = media::serve_media(&database, missing_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        // A sparse file above the audio limit is refused without reading it.
+        let huge = directory.path().join("huge.mp3");
+        let file = fs::File::create(&huge).expect("create");
+        file.set_len(media::MAX_AUDIO_BYTES + 1)
+            .expect("set length");
+        drop(file);
+        let huge_id = insert_file(&database, &huge, "mp3", media::MAX_AUDIO_BYTES + 1);
+        let response = media::serve_media(&database, huge_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 }

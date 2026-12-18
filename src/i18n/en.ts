@@ -221,6 +221,8 @@ export const en = {
   "preview.accessDenied": "The file cannot be accessed.",
   "preview.tooLarge": "The file is too large to preview.",
   "preview.corrupted": "The file is corrupted or not a valid image",
+  "preview.codecUnsupported":
+    "This file's codec is not supported by the built-in player.",
 
   "drive.fixed": "Local disk",
   "drive.removable": "Removable",
