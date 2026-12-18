@@ -529,3 +529,63 @@ mod tests {
         assert_eq!(result, PreviewContent::AccessDenied);
     }
 }
+
+#[cfg(test)]
+mod benchmarks {
+    use super::*;
+    use std::time::Instant;
+    use tempfile::tempdir;
+
+    fn working_set_mib() -> Option<f64> {
+        let process_id = std::process::id();
+        let output = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                &format!("(Get-Process -Id {process_id}).WorkingSet64"),
+            ])
+            .output()
+            .ok()?;
+        String::from_utf8(output.stdout)
+            .ok()?
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .map(|bytes| bytes / (1024.0 * 1024.0))
+    }
+
+    /// Run with:
+    /// `cargo test --release --lib benchmark_preview_large_image -- --ignored --nocapture`
+    #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_preview_large_image() {
+        let directory = tempdir().expect("temp dir");
+        let path = directory.path().join("large.png");
+        let image = image::RgbImage::from_fn(1800, 1800, |x, y| {
+            image::Rgb([(x % 256) as u8, (y % 256) as u8, ((x * y) % 256) as u8])
+        });
+        image
+            .save_with_format(&path, image::ImageFormat::Png)
+            .expect("save");
+        let file_size = std::fs::metadata(&path).expect("metadata").len();
+
+        let working_set_before = working_set_mib();
+        let started = Instant::now();
+        let content = preview_path(&path, &PreviewLimits::default());
+        let elapsed = started.elapsed();
+        let working_set_after = working_set_mib();
+
+        match content {
+            PreviewContent::Image { data_base64, .. } => {
+                let overhead = (data_base64.len() as f64 / file_size as f64 - 1.0) * 100.0;
+                println!(
+                    "large image: {file_size} B on disk -> preview in {elapsed:?}; base64 {} B (+{overhead:.1}%); working set {:.1} -> {:.1} MiB",
+                    data_base64.len(),
+                    working_set_before.unwrap_or(0.0),
+                    working_set_after.unwrap_or(0.0),
+                );
+            }
+            other => panic!("unexpected preview: {other:?}"),
+        }
+    }
+}
