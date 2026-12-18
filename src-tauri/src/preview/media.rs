@@ -34,6 +34,8 @@ pub const MAX_CHUNK_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_VIDEO_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 /// Largest streamable audio, in bytes (1 GiB).
 pub const MAX_AUDIO_BYTES: u64 = 1024 * 1024 * 1024;
+/// Largest streamable PDF, in bytes (200 MiB).
+pub const MAX_PDF_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Media kind for a preview.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -56,6 +58,11 @@ pub fn media_kind(extension: &str) -> Option<MediaKind> {
     } else {
         None
     }
+}
+
+/// True when the extension is a PDF.
+pub fn is_pdf_extension(extension: &str) -> bool {
+    extension.eq_ignore_ascii_case("pdf")
 }
 
 /// MIME type hint for the UI (the stream uses the container-derived one).
@@ -297,38 +304,60 @@ fn serve_media_inner(
         .as_deref()
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
-    let Some(kind) = media_kind(&extension) else {
+
+    // Stream class: media (video/audio) or PDF, each with its own limit.
+    let limit = if let Some(kind) = media_kind(&extension) {
+        byte_limit(kind)
+    } else if is_pdf_extension(&extension) {
+        MAX_PDF_BYTES
+    } else {
         return Ok(empty_response(
             StatusCode::FORBIDDEN,
             "format not allowed for streaming",
         ));
     };
 
-    let path = Path::new(&file.path);
-    let metadata = match std::fs::metadata(path) {
+    let metadata = match std::fs::metadata(&file.path) {
         Ok(metadata) => metadata,
         Err(_) => return Ok(empty_response(StatusCode::NOT_FOUND, "file is missing")),
     };
     if !metadata.is_file() {
         return Ok(empty_response(StatusCode::FORBIDDEN, "not a regular file"));
     }
-    let file_size = metadata.len();
-    if file_size > byte_limit(kind) {
+    if metadata.len() > limit {
         return Ok(empty_response(
             StatusCode::PAYLOAD_TOO_LARGE,
             "file exceeds the streaming limit",
         ));
     }
 
+    serve_stream(
+        &file.path,
+        &extension,
+        file.file_identity.as_deref(),
+        metadata.len(),
+        range_header,
+    )
+}
+
+/// Shared streaming core: opens the file once, proves its identity, validates
+/// its signature and serves one bounded Range.
+#[allow(clippy::too_many_arguments)]
+fn serve_stream(
+    path: &str,
+    extension: &str,
+    recorded_identity: Option<&str>,
+    file_size: u64,
+    range_header: Option<&str>,
+) -> Result<Response<Vec<u8>>, DatabaseError> {
     let mut handle = match File::open(path) {
         Ok(handle) => handle,
         Err(_) => return Ok(empty_response(StatusCode::NOT_FOUND, "file is missing")),
     };
 
     // Fail closed on identity: the opened file must be the scanned file.
-    let recorded = file.file_identity.as_deref();
     let actual = crate::scanner::identity::identity_from_handle(&handle);
-    match (recorded, actual.as_deref()) {
+    match (recorded_identity, actual.as_deref()) {
         (Some(recorded), Some(actual)) if recorded == actual => {}
         (Some(_), Some(_)) => {
             return Ok(empty_response(
@@ -354,14 +383,14 @@ fn serve_media_inner(
                 .expect("static response"),
             None => Response::builder()
                 .status(StatusCode::OK)
-                .header(header::CONTENT_TYPE, mime_for_extension(&extension))
+                .header(header::CONTENT_TYPE, mime_for_extension(extension))
                 .header(header::ACCEPT_RANGES, "bytes")
                 .body(Vec::new())
                 .expect("static response"),
         });
     }
 
-    // Content validation: the container signature must match the extension.
+    // Content validation: the signature must match the extension.
     let mut header_bytes = [0u8; 256];
     let header_length = handle.read(&mut header_bytes).unwrap_or(0);
     if handle.seek(SeekFrom::Start(0)).is_err() {
@@ -370,14 +399,26 @@ fn serve_media_inner(
             "cannot seek",
         ));
     }
-    let container = identify_container(&header_bytes[..header_length]);
-    if !container_matches_extension(&extension, container) {
-        return Ok(empty_response(
-            StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            "the file signature does not match its extension",
-        ));
-    }
-    let mime = mime_for_container(&extension, container);
+    let header = &header_bytes[..header_length];
+
+    let mime = if is_pdf_extension(extension) {
+        if !header.starts_with(b"%PDF-") {
+            return Ok(empty_response(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "the file signature does not match its extension",
+            ));
+        }
+        "application/pdf"
+    } else {
+        let container = identify_container(header);
+        if !container_matches_extension(extension, container) {
+            return Ok(empty_response(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "the file signature does not match its extension",
+            ));
+        }
+        mime_for_container(extension, container)
+    };
 
     let (start, end, status) = match range_header {
         Some(value) => match parse_range(value, file_size, MAX_CHUNK_BYTES) {

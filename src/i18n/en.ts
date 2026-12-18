@@ -223,6 +223,16 @@ export const en = {
   "preview.corrupted": "The file is corrupted or not a valid image",
   "preview.codecUnsupported":
     "This file cannot be played: unsupported codec, or it is no longer accessible.",
+  "preview.pdfLoading": "Loading PDF…",
+  "preview.pdfPassword": "This PDF is password protected.",
+  "preview.pdfCorrupted": "This PDF is corrupted or not valid.",
+  "preview.pdfMissing": "The PDF is no longer available.",
+  "preview.pdfFailed": "The PDF could not be opened.",
+  "preview.pdfPage": "Page",
+  "preview.pdfPrevious": "Previous page",
+  "preview.pdfNext": "Next page",
+  "preview.pdfZoomIn": "Zoom in",
+  "preview.pdfZoomOut": "Zoom out",
 
   "drive.fixed": "Local disk",
   "drive.removable": "Removable",

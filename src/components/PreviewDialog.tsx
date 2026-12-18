@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "./Button";
 import { MediaViewer } from "./MediaViewer";
+import { PdfViewer } from "./PdfViewer";
 import { useI18n } from "../i18n";
 import { getFilePreview } from "../services/previewService";
 import type { FilePreview } from "../types/preview";
@@ -98,6 +99,8 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
       );
     case "media":
       return <MediaViewer preview={preview} />;
+    case "pdf":
+      return <PdfViewer preview={preview} />;
     case "unsupported":
       return (
         <p className="text-xs text-text-secondary">

@@ -80,6 +80,11 @@ pub enum PreviewContent {
         url: String,
         extension: String,
     },
+    Pdf {
+        /// Stream URL (custom Tauri protocol, carries only the file id).
+        url: String,
+        size: u64,
+    },
     Unsupported {
         extension: Option<String>,
     },
@@ -176,6 +181,36 @@ pub fn preview_file(database: &Database, file_id: i64) -> Result<FilePreview, Pr
             Ok(metadata) if metadata.is_file() => PreviewContent::TooLarge {
                 size: metadata.len(),
                 limit,
+            },
+            Ok(_) => PreviewContent::Unsupported {
+                extension: Some(extension),
+            },
+            Err(error) => classify_io_error(&error),
+        };
+        return Ok(FilePreview {
+            file_id: file.id,
+            path: file.path,
+            name: file.name,
+            size,
+            content,
+        });
+    }
+
+    // PDF documents stream through the same protocol and are rendered by pdf.js.
+    if media::is_pdf_extension(&extension) {
+        let size = fs::metadata(path)
+            .map(|metadata| metadata.len())
+            .unwrap_or(file.size);
+        let content = match fs::metadata(path) {
+            Ok(metadata) if metadata.is_file() && metadata.len() <= media::MAX_PDF_BYTES => {
+                PreviewContent::Pdf {
+                    url: media_url(file.id),
+                    size: metadata.len(),
+                }
+            }
+            Ok(metadata) if metadata.is_file() => PreviewContent::TooLarge {
+                size: metadata.len(),
+                limit: media::MAX_PDF_BYTES,
             },
             Ok(_) => PreviewContent::Unsupported {
                 extension: Some(extension),
@@ -1279,5 +1314,127 @@ mod hardening_tests {
                 path.display()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod pdf_tests {
+    use super::*;
+    use crate::models::scan::{FileScanStatus, NewFileEntry, ScanConfig};
+    use tauri::http::StatusCode;
+    use tempfile::tempdir;
+
+    const MINIMAL_PDF: &[u8] = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF";
+
+    fn setup(name: &str, content: &[u8]) -> (tempfile::TempDir, Database, std::path::PathBuf, i64) {
+        let directory = tempdir().expect("temp dir");
+        let database = Database::open(directory.path().join("pdf.sqlite3")).expect("open");
+        let path = directory.path().join(name);
+        fs::write(&path, content).expect("write");
+        let connection = database.connection().expect("lock database");
+        let repository = Repository::new(&connection);
+        let session = repository
+            .create_scan_session(&ScanConfig::default(), 1)
+            .expect("session");
+        let file_id = repository
+            .insert_file(
+                session.id,
+                &NewFileEntry {
+                    path: path.display().to_string(),
+                    name: name.to_string(),
+                    extension: path
+                        .extension()
+                        .and_then(|value| value.to_str())
+                        .map(str::to_string),
+                    size: content.len() as u64,
+                    modified_at: None,
+                    created_at: None,
+                    blake3_hash: None,
+                    file_identity: crate::scanner::identity::file_identity(&path),
+                    scan_status: FileScanStatus::Pending,
+                },
+            )
+            .expect("insert");
+        drop(connection);
+        (directory, database, path, file_id)
+    }
+
+    #[test]
+    fn pdf_is_classified_and_streamed_with_ranges() {
+        let (_directory, database, _path, file_id) = setup("document.pdf", MINIMAL_PDF);
+
+        let preview = preview_file(&database, file_id).expect("preview");
+        match preview.content {
+            PreviewContent::Pdf { ref url, size } => {
+                assert!(url.ends_with(&file_id.to_string()));
+                assert_eq!(size, MINIMAL_PDF.len() as u64);
+            }
+            other => panic!("unexpected: {other:?}"),
+        }
+
+        let response =
+            media::serve_media(&database, file_id, Some("bytes=0-7"), true).expect("serve");
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(
+            response
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok()),
+            Some("application/pdf")
+        );
+        assert_eq!(response.body().as_slice(), b"%PDF-1.4");
+    }
+
+    #[test]
+    fn pdf_signature_mismatch_is_refused() {
+        let (_directory, database, _path, file_id) = setup("fake.pdf", b"this is not a pdf");
+        let response = media::serve_media(&database, file_id, None, true).expect("serve");
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    #[test]
+    fn pdf_named_as_media_is_refused() {
+        let (_directory, database, _path, file_id) = setup("fake.mp3", MINIMAL_PDF);
+        let response = media::serve_media(&database, file_id, None, true).expect("serve");
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    #[test]
+    fn oversized_pdf_is_refused_without_reading() {
+        let directory = tempdir().expect("temp dir");
+        let database = Database::open(directory.path().join("large.sqlite3")).expect("open");
+        let path = directory.path().join("huge.pdf");
+        let file = fs::File::create(&path).expect("create");
+        file.set_len(media::MAX_PDF_BYTES + 1).expect("length");
+        drop(file);
+
+        let connection = database.connection().expect("lock database");
+        let repository = Repository::new(&connection);
+        let session = repository
+            .create_scan_session(&ScanConfig::default(), 1)
+            .expect("session");
+        let file_id = repository
+            .insert_file(
+                session.id,
+                &NewFileEntry {
+                    path: path.display().to_string(),
+                    name: "huge.pdf".to_string(),
+                    extension: Some("pdf".to_string()),
+                    size: media::MAX_PDF_BYTES + 1,
+                    modified_at: None,
+                    created_at: None,
+                    blake3_hash: None,
+                    file_identity: crate::scanner::identity::file_identity(&path),
+                    scan_status: FileScanStatus::Pending,
+                },
+            )
+            .expect("insert");
+        drop(connection);
+
+        let response = media::serve_media(&database, file_id, None, true).expect("serve");
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+        let preview = preview_file(&database, file_id).expect("preview");
+        assert!(matches!(preview.content, PreviewContent::TooLarge { .. }));
     }
 }
