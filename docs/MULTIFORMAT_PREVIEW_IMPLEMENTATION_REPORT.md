@@ -74,20 +74,19 @@ rendering with a canvas size cap.
 
 ### Office
 
-| Format | Approach | Dependency | Status |
-| --- | --- | --- | --- |
-| DOCX | Rust extraction of `word/document.xml` into a block model (paragraphs, headings, tables, inline images) rendered by React | `zip` + `quick-xml` (both maintained) | planned |
-| XLSX, XLS | Rust reading via calamine; React table with sheet tabs and bounded rows | `calamine` (maintained, MIT) | planned |
-| PPTX | Rust extraction of `ppt/slides/slideN.xml` + relationships; slide navigation, text and images | `zip` + `quick-xml` | planned |
-| PPT (legacy) | Not practical without Microsoft Office or LibreOffice conversion | - | **blocked - owner decision** |
-| DOC (legacy) | Same | - | **blocked - owner decision** |
+**EXCLUDED by the owner (final decision, 2026-12-18).** DOC, DOCX, XLS, XLSX,
+PPT and PPTX will not be previewed in this product. No Office-related
+dependency or source file was ever added (verified in `Cargo.toml`,
+`package.json` and the source tree), so nothing had to be removed.
 
-Decisions that shaped this matrix:
-- No HTML rendering from Office documents (no `dangerouslySetInnerHTML`):
-  documents are parsed into structured data and rendered as React elements.
-- Macros, embedded scripts, external links and remote resources are never
-  processed: only the XML parts needed for display are read.
-- No LibreOffice or Office installation is required for DOCX/XLSX/XLS/PPTX.
+| Format | Status |
+| --- | --- |
+| DOC, DOCX, XLS, XLSX, PPT, PPTX | **EXCLUDED - owner decision** |
+
+Rationale: Office rendering is a large, high-risk surface (untrusted
+complex documents, conversion fidelity) compared with its value for a
+duplicate finder. The decision can be re-evaluated later, but no code or
+dependency for it exists now.
 
 ### Text
 
@@ -124,7 +123,6 @@ base64.
 | Video | 8 GiB streamed, never loaded |
 | Audio | 1 GiB streamed |
 | PDF | 200 MiB, one page rendered at a time, canvas cap 4096 px |
-| Office | 100 MiB, 10k table rows, 200 sheets, 200 slides, 64 MiB text |
 | Concurrent previews | 2 (semaphore), one per dialog |
 
 Resources are released on close, file switch, unmount and error; viewers
@@ -146,7 +144,7 @@ cancel pending requests with an epoch counter.
 | --- | --- |
 | B (video/audio) | Rust tests for the protocol (authorization, Range requests, allowlist); owner playback check |
 | C (PDF) | Rust tests for bounded serving; owner page/zoom check |
-| D (Office) | Rust extraction tests with generated DOCX/XLSX/PPTX fixtures; owner rendering check |
+| D (Office) | EXCLUDED by the owner: no implementation, no dependency, no test needed |
 | E (dialog) | Vitest for classification helpers; owner navigation check |
 | F (security/perf) | corrupted/oversized fixtures, memory and latency measurements, full regression |
 
@@ -155,9 +153,7 @@ installed Tauri application before any format is marked SUPPORTED.
 
 ## Phase A.7 - Decisions requested from the owner
 
-1. Legacy DOC and PPT: accept "unsupported without Microsoft Office or
-   LibreOffice" (documented), or authorize a LibreOffice conversion
-   dependency?
+1. Legacy DOC and PPT: RESOLVED - all Office formats are excluded by the owner.
 2. Video: accept codec-based support (MP4/WebM expected; MOV/AVI/MKV only if
    WebView2 supports their codecs - no transcoding)?
 3. Confirm the proposed limits (section A.4).
@@ -170,7 +166,7 @@ installed Tauri application before any format is marked SUPPORTED.
 | A Audit and matrix | COMPLETE (this document) |
 | B Video and audio | IMPLEMENTED · UNIT TESTED · INTEGRATION TESTED (backend) · WebView2 playback pending owner |
 | C PDF | NOT STARTED |
-| D Office | NOT STARTED |
+| D Office | EXCLUDED (owner decision) |
 | E Unified dialog | NOT STARTED |
 | F Security, performance, regression | NOT STARTED |
 
