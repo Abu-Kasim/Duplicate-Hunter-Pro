@@ -56,7 +56,15 @@ describe("MediaViewer lifecycle", () => {
     const next: FilePreview = {
       ...preview,
       fileId: 8,
-      content: { ...preview.content, url: "http://dhpmedia.localhost/8" },
+      // The union spread loses its narrowing, so the media payload is built
+      // explicitly (fully typed, no assertion).
+      content: {
+        kind: "media",
+        mediaKind: "video",
+        mime: "video/mp4",
+        url: "http://dhpmedia.localhost/8",
+        extension: "mp4",
+      },
     };
     rerender(
       <I18nProvider>
