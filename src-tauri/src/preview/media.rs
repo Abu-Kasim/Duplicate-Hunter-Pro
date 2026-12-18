@@ -4,14 +4,19 @@
 //!   * a request only carries a database `file_id`; the path is resolved from
 //!     the database, never from the request;
 //!   * only allowlisted media extensions are served;
+//!   * the opened file must prove its identity: if the recorded and actual
+//!     file identities cannot be compared, the request is refused
+//!     (fail closed) - a replaced file or a symlink swap is never served;
+//!   * the container signature must match the extension (an extension alone
+//!     is not proof of content), and the MIME type comes from the container;
 //!   * every response is bounded (`MAX_CHUNK_BYTES`), so an 8 GiB video is
 //!     never loaded into memory, even when the player asks for the whole file;
-//!   * HTTP Range is honored for seeking, and the file handle is dropped when
-//!     the response is built.
+//!   * HTTP Range is honored for seeking, HEAD returns headers without a
+//!     body, and the file handle is dropped when the response is built.
 //!
 //! Codec support is decided by the WebView2 media element, not by the
 //! extension: a recognized container with an unsupported codec produces an
-//! element error that the UI reports.
+//! element error that the UI reports. Codec identification is not claimed.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -22,17 +27,16 @@ use tauri::http::{Response, StatusCode, header};
 use crate::database::repository::Repository;
 use crate::database::{Database, DatabaseError};
 
-/// Largest slice served by one response (16 MiB).
+/// Largest slice served by one response (16 MiB). This is a per-request cap,
+/// not a global memory limit: concurrent requests each hold one chunk.
 pub const MAX_CHUNK_BYTES: u64 = 16 * 1024 * 1024;
 /// Largest streamable video, in bytes (8 GiB).
 pub const MAX_VIDEO_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 /// Largest streamable audio, in bytes (1 GiB).
 pub const MAX_AUDIO_BYTES: u64 = 1024 * 1024 * 1024;
 
-use serde::{Deserialize, Serialize};
-
 /// Media kind for a preview.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MediaKind {
     Video,
@@ -54,8 +58,7 @@ pub fn media_kind(extension: &str) -> Option<MediaKind> {
     }
 }
 
-/// MIME type used for the served bytes. The media element decides whether the
-/// codec actually plays.
+/// MIME type hint for the UI (the stream uses the container-derived one).
 pub fn mime_for_extension(extension: &str) -> &'static str {
     match extension.to_ascii_lowercase().as_str() {
         "mp4" | "m4v" => "video/mp4",
@@ -69,6 +72,99 @@ pub fn mime_for_extension(extension: &str) -> &'static str {
         "ogg" => "audio/ogg",
         "m4a" => "audio/mp4",
         _ => "application/octet-stream",
+    }
+}
+
+/// Container recognized from the file signature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContainerKind {
+    IsoBmff,
+    EbmlWebm,
+    EbmlMatroska,
+    RiffAvi,
+    RiffWave,
+    MpegAudio,
+    Flac,
+    Ogg,
+    Unknown,
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
+}
+
+/// Identifies the container from up to a few hundred header bytes.
+pub fn identify_container(header: &[u8]) -> ContainerKind {
+    if header.starts_with(b"RIFF") {
+        return match header.get(8..12) {
+            Some(b"WAVE") => ContainerKind::RiffWave,
+            Some(b"AVI ") => ContainerKind::RiffAvi,
+            _ => ContainerKind::Unknown,
+        };
+    }
+    if header.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
+        if contains(header, b"webm") {
+            return ContainerKind::EbmlWebm;
+        }
+        if contains(header, b"matroska") {
+            return ContainerKind::EbmlMatroska;
+        }
+        return ContainerKind::Unknown;
+    }
+    if header.get(4..8) == Some(b"ftyp") {
+        return ContainerKind::IsoBmff;
+    }
+    if header.starts_with(b"fLaC") {
+        return ContainerKind::Flac;
+    }
+    if header.starts_with(b"OggS") {
+        return ContainerKind::Ogg;
+    }
+    if header.starts_with(b"ID3")
+        || (header.len() > 1 && header[0] == 0xFF && (header[1] & 0xE0) == 0xE0)
+    {
+        return ContainerKind::MpegAudio;
+    }
+    ContainerKind::Unknown
+}
+
+/// Extension/container consistency policy: a recognized extension must match
+/// the container found in the bytes.
+pub fn container_matches_extension(extension: &str, container: ContainerKind) -> bool {
+    match extension.to_ascii_lowercase().as_str() {
+        "mp4" | "m4a" | "mov" => container == ContainerKind::IsoBmff,
+        // WebM and MKV share the EBML family; the DocType distinguishes them.
+        "webm" | "mkv" => matches!(
+            container,
+            ContainerKind::EbmlWebm | ContainerKind::EbmlMatroska
+        ),
+        "avi" => container == ContainerKind::RiffAvi,
+        "wav" => container == ContainerKind::RiffWave,
+        "mp3" => container == ContainerKind::MpegAudio,
+        "flac" => container == ContainerKind::Flac,
+        "ogg" => container == ContainerKind::Ogg,
+        _ => false,
+    }
+}
+
+/// MIME type derived from the identified container (not the extension).
+pub fn mime_for_container(extension: &str, container: ContainerKind) -> &'static str {
+    match container {
+        ContainerKind::IsoBmff => match extension.to_ascii_lowercase().as_str() {
+            "mov" => "video/quicktime",
+            "m4a" => "audio/mp4",
+            _ => "video/mp4",
+        },
+        ContainerKind::EbmlWebm => "video/webm",
+        ContainerKind::EbmlMatroska => "video/x-matroska",
+        ContainerKind::RiffAvi => "video/x-msvideo",
+        ContainerKind::RiffWave => "audio/wav",
+        ContainerKind::MpegAudio => "audio/mpeg",
+        ContainerKind::Flac => "audio/flac",
+        ContainerKind::Ogg => "audio/ogg",
+        ContainerKind::Unknown => "application/octet-stream",
     }
 }
 
@@ -133,6 +229,25 @@ pub fn parse_range(
     Ok((start, end))
 }
 
+/// Reads exactly `length` bytes. Returns `Ok(None)` when the source ends
+/// early (short read): a partial read is never treated as success.
+fn read_range(reader: &mut impl Read, length: usize) -> std::io::Result<Option<Vec<u8>>> {
+    let mut bytes = vec![0u8; length];
+    let mut read_total = 0usize;
+    while read_total < bytes.len() {
+        match reader.read(&mut bytes[read_total..]) {
+            Ok(0) => break,
+            Ok(read) => read_total += read,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    if read_total < bytes.len() {
+        return Ok(None);
+    }
+    Ok(Some(bytes))
+}
+
 fn empty_response(status: StatusCode, detail: &str) -> Response<Vec<u8>> {
     Response::builder()
         .status(status)
@@ -141,8 +256,29 @@ fn empty_response(status: StatusCode, detail: &str) -> Response<Vec<u8>> {
         .expect("static response")
 }
 
+fn strip_body(response: Response<Vec<u8>>) -> Response<Vec<u8>> {
+    response.map(|_body| Vec::new())
+}
+
 /// Serves the media bytes of one authorized database file.
+///
+/// `include_body` is false for HEAD requests: status and headers are those of
+/// the corresponding GET, but no body is sent.
 pub fn serve_media(
+    database: &Database,
+    file_id: i64,
+    range_header: Option<&str>,
+    include_body: bool,
+) -> Result<Response<Vec<u8>>, DatabaseError> {
+    let response = serve_media_inner(database, file_id, range_header)?;
+    Ok(if include_body {
+        response
+    } else {
+        strip_body(response)
+    })
+}
+
+fn serve_media_inner(
     database: &Database,
     file_id: i64,
     range_header: Option<&str>,
@@ -189,25 +325,27 @@ pub fn serve_media(
         Err(_) => return Ok(empty_response(StatusCode::NOT_FOUND, "file is missing")),
     };
 
-    // The opened file must still be the file recorded by the scan: a file
-    // replaced (or turned into a symlink) after scanning is refused.
-    match (
-        file.file_identity.as_deref(),
-        crate::scanner::identity::identity_from_handle(&handle).as_deref(),
-    ) {
-        (Some(recorded), Some(actual)) if recorded != actual => {
+    // Fail closed on identity: the opened file must be the scanned file.
+    let recorded = file.file_identity.as_deref();
+    let actual = crate::scanner::identity::identity_from_handle(&handle);
+    match (recorded, actual.as_deref()) {
+        (Some(recorded), Some(actual)) if recorded == actual => {}
+        (Some(_), Some(_)) => {
             return Ok(empty_response(
                 StatusCode::FORBIDDEN,
                 "file identity changed since the scan",
             ));
         }
-        _ => {}
+        _ => {
+            return Ok(empty_response(
+                StatusCode::FORBIDDEN,
+                "file identity cannot be verified",
+            ));
+        }
     }
 
-    let mime = mime_for_extension(&extension);
+    // Empty file: nothing to validate or stream.
     if file_size == 0 {
-        // No bytes exist: a plain request succeeds with an empty body, any
-        // Range request is unsatisfiable.
         return Ok(match range_header {
             Some(_) => Response::builder()
                 .status(StatusCode::RANGE_NOT_SATISFIABLE)
@@ -216,12 +354,31 @@ pub fn serve_media(
                 .expect("static response"),
             None => Response::builder()
                 .status(StatusCode::OK)
-                .header(header::CONTENT_TYPE, mime)
+                .header(header::CONTENT_TYPE, mime_for_extension(&extension))
                 .header(header::ACCEPT_RANGES, "bytes")
                 .body(Vec::new())
                 .expect("static response"),
         });
     }
+
+    // Content validation: the container signature must match the extension.
+    let mut header_bytes = [0u8; 256];
+    let header_length = handle.read(&mut header_bytes).unwrap_or(0);
+    if handle.seek(SeekFrom::Start(0)).is_err() {
+        return Ok(empty_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "cannot seek",
+        ));
+    }
+    let container = identify_container(&header_bytes[..header_length]);
+    if !container_matches_extension(&extension, container) {
+        return Ok(empty_response(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "the file signature does not match its extension",
+        ));
+    }
+    let mime = mime_for_container(&extension, container);
+
     let (start, end, status) = match range_header {
         Some(value) => match parse_range(value, file_size, MAX_CHUNK_BYTES) {
             Ok((start, end)) => (start, end, StatusCode::PARTIAL_CONTENT),
@@ -233,51 +390,34 @@ pub fn serve_media(
                     .expect("static response"));
             }
         },
-        None if file_size <= MAX_CHUNK_BYTES => (0, file_size.saturating_sub(1), StatusCode::OK),
+        None if file_size <= MAX_CHUNK_BYTES => (0, file_size - 1, StatusCode::OK),
         // Large file without a Range request: serve the first bounded chunk.
-        None => (
-            0,
-            MAX_CHUNK_BYTES.min(file_size) - 1,
-            StatusCode::PARTIAL_CONTENT,
-        ),
+        None => (0, MAX_CHUNK_BYTES - 1, StatusCode::PARTIAL_CONTENT),
     };
 
     let length = end - start + 1;
-    if length == 0 {
-        return Ok(empty_response(
-            StatusCode::RANGE_NOT_SATISFIABLE,
-            "empty range",
-        ));
-    }
-
-    let mut bytes = vec![0u8; usize::try_from(length).unwrap_or(0)];
     if handle.seek(SeekFrom::Start(start)).is_err() {
         return Ok(empty_response(
             StatusCode::INTERNAL_SERVER_ERROR,
             "cannot seek",
         ));
     }
-    let mut read_total = 0usize;
-    while read_total < bytes.len() {
-        match handle.read(&mut bytes[read_total..]) {
-            Ok(0) => break,
-            Ok(read) => read_total += read,
-            Err(_) => {
-                return Ok(empty_response(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "read failed",
-                ));
-            }
+    let bytes = match read_range(&mut handle, usize::try_from(length).unwrap_or(0)) {
+        Ok(Some(bytes)) => bytes,
+        // The file shrank while streaming: never send a short body.
+        Ok(None) => {
+            return Ok(empty_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "file changed while streaming",
+            ));
         }
-    }
-    if read_total < bytes.len() {
-        // The file shrank while streaming: never send a body shorter than the
-        // range promised in the headers.
-        return Ok(empty_response(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "file changed while streaming",
-        ));
-    }
+        Err(_) => {
+            return Ok(empty_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "read failed",
+            ));
+        }
+    };
     // The handle is dropped here: no resource survives the response.
 
     let mut builder = Response::builder()
@@ -338,5 +478,72 @@ mod tests {
         assert_eq!(media_kind("mp3"), Some(MediaKind::Audio));
         assert_eq!(media_kind("exe"), None);
         assert_eq!(media_kind("pdf"), None, "pdf is not a media stream");
+    }
+
+    #[test]
+    fn containers_are_identified_from_signatures() {
+        assert_eq!(
+            identify_container(b"RIFF\x00\x00\x00\x00WAVEfmt "),
+            ContainerKind::RiffWave
+        );
+        assert_eq!(
+            identify_container(b"RIFF\x00\x00\x00\x00AVI LIST"),
+            ContainerKind::RiffAvi
+        );
+        assert_eq!(
+            identify_container(b"\x00\x00\x00\x18ftypisom"),
+            ContainerKind::IsoBmff
+        );
+        assert_eq!(identify_container(b"ID3\x03\x00"), ContainerKind::MpegAudio);
+        assert_eq!(identify_container(b"fLaC\x00\x00"), ContainerKind::Flac);
+        assert_eq!(identify_container(b"OggS\x00\x02"), ContainerKind::Ogg);
+        assert_eq!(
+            identify_container(b"not media at all"),
+            ContainerKind::Unknown
+        );
+
+        // Extension and container must agree.
+        assert!(container_matches_extension("wav", ContainerKind::RiffWave));
+        assert!(!container_matches_extension("mp4", ContainerKind::RiffWave));
+        assert!(!container_matches_extension("mp3", ContainerKind::Unknown));
+        assert_eq!(
+            mime_for_container("wav", ContainerKind::RiffWave),
+            "audio/wav"
+        );
+        assert_eq!(
+            mime_for_container("mp4", ContainerKind::IsoBmff),
+            "video/mp4"
+        );
+    }
+
+    /// A reader that returns at most three bytes per call and then ends.
+    struct TrickleReader {
+        remaining: usize,
+    }
+
+    impl Read for TrickleReader {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if self.remaining == 0 || buffer.is_empty() {
+                return Ok(0);
+            }
+            let read = buffer.len().min(self.remaining).min(3);
+            buffer[..read].fill(7);
+            self.remaining -= read;
+            Ok(read)
+        }
+    }
+
+    #[test]
+    fn short_reads_are_never_success() {
+        // The source ends after 5 of the 10 requested bytes.
+        assert_eq!(
+            read_range(&mut TrickleReader { remaining: 5 }, 10).unwrap(),
+            None
+        );
+        // Exactly enough bytes: success, filled through many small reads.
+        assert_eq!(
+            read_range(&mut TrickleReader { remaining: 10 }, 10).unwrap(),
+            Some(vec![7u8; 10])
+        );
     }
 }

@@ -49,7 +49,12 @@ pub fn run() {
                     .expect("static response");
             };
 
-            match crate::preview::media::serve_media(&state.database, file_id, range) {
+            match crate::preview::media::serve_media(
+                &state.database,
+                file_id,
+                range,
+                request.method() != tauri::http::Method::HEAD,
+            ) {
                 Ok(response) => response,
                 Err(error) => tauri::http::Response::builder()
                     .status(500)

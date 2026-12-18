@@ -126,7 +126,28 @@ the existing image/text previews are untouched and still pass.
 
 ## Verdict
 
-Backend-level Phase B: **ACCEPTED WITH FINDINGS** - S1 (High) was found and
-fixed with tests; S2/S3 are fixed; S4-S6 remain documented. Proceeding to
-Phase C is not claimed; awaiting owner approval, and WebView2 playback remains
-owner-verified.
+Backend-level Phase B: **ACCEPTED WITH FINDINGS CLOSED** - S1 (High) was
+found and fixed with tests; S2-S6 are fixed and tested in the final hardening
+round (below). Proceeding to Phase C is not claimed; awaiting owner approval,
+and WebView2 playback remains owner-verified.
+
+## Final hardening round (after the first review)
+
+| Item | Evidence | Test | Result |
+| --- | --- | --- | --- |
+| **S4 HEAD** | `serve_media(..., include_body)`; `lib.rs` passes `request.method() != HEAD`; HEAD returns the GET status and headers with an empty body | `head_requests_keep_headers_and_drop_the_body` (no Range and Range; empty file) | **FIXED** |
+| **S5 identity (fail closed)** | The opened handle's identity must be recorded AND match; missing identity is refused | `files_without_a_recorded_identity_are_refused` (403), `replaced_file_is_refused`, `symlink_replacement_is_refused` | **FIXED** |
+| **S6 MIME/content** | `identify_container` from signatures; extension/container consistency enforced (415); MIME derived from the container; codec explicitly not identified | `containers_are_identified_from_signatures`, `misleading_extensions_are_refused` (WAV named .mp4, text named .mp3) | **FIXED** |
+| **S2 short read** | `read_range` extracted and tested with a deterministic trickle reader; a short read yields 500 with no body | `short_reads_are_never_success` | **FIXED (unit tested)** |
+
+Memory and concurrency: the 16 MiB cap is per request, never described as a
+global limit. With K concurrent responses memory is about K x 16 MiB. Proposal
+(not implemented, to avoid unjustified complexity): a global semaphore of 4
+permits would cap the protocol at ~64 MiB; the frontend serializes previews,
+so it is documented rather than built.
+
+Final regression after the hardening: `cargo fmt --check` OK, `cargo check`
+OK, `cargo test` **151 passed, 0 failed** (+16 ignored heavy tests),
+`npm run typecheck` / `npm run build` OK, `npm test` 11 passed. Duplicate
+detection, scanning, database, quarantine/restore/purge, exports and the
+image/text previews are unaffected.

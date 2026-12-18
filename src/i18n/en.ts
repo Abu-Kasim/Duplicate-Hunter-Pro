@@ -222,7 +222,7 @@ export const en = {
   "preview.tooLarge": "The file is too large to preview.",
   "preview.corrupted": "The file is corrupted or not a valid image",
   "preview.codecUnsupported":
-    "This file's codec is not supported by the built-in player.",
+    "This file cannot be played: unsupported codec, or it is no longer accessible.",
 
   "drive.fixed": "Local disk",
   "drive.removable": "Removable",
