@@ -727,7 +727,6 @@ fn benchmark_hashing_throughput() {
             } else {
                 file_size
             };
-            let mut content = content;
             content.resize(actual_size, 1);
             fs::write(
                 scan_dir.path().join(format!("file-{index:05}.bin")),

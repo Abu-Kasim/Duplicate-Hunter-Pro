@@ -338,9 +338,11 @@ fn modified_files_during_parallel_hashing_are_rejected() {
     let context = test_context();
     let scan_dir = tempfile::tempdir().expect("scan dir");
     let mut paths = Vec::new();
-    for index in 0..20 {
+    // Large enough that workers are still busy when the first result is
+    // applied, so the modification is observed deterministically.
+    for index in 0..40 {
         let path = scan_dir.path().join(format!("changing-{index:02}.bin"));
-        fs::write(&path, vec![9u8; 64 * 1024]).expect("write");
+        fs::write(&path, vec![9u8; 1024 * 1024]).expect("write");
         paths.push(path);
     }
     let config = config_for(&[scan_dir.path().to_path_buf()]);

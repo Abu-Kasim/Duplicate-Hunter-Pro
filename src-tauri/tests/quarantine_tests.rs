@@ -213,6 +213,7 @@ fn refuses_a_locked_file() {
     let outcome = quarantine_files(&context.database, &context.quarantine_dir(), &[file_id])
         .expect("quarantine");
     let _ = locker.kill();
+    let _ = locker.wait();
 
     assert!(outcome.quarantined.is_empty(), "a locked file cannot move");
     assert_eq!(outcome.failed.len(), 1);
@@ -1280,7 +1281,7 @@ fn recovery_rejects_a_replacement_at_the_quarantine_path() {
     let context = test_context();
     let scan_dir = tempfile::tempdir().expect("scan dir");
     let content = vec![51u8; 512];
-    let (first, second) = write_pair(scan_dir.path(), &content);
+    let (_first, second) = write_pair(scan_dir.path(), &content);
     let scan_id = scan_directory(&context, scan_dir.path());
     let _ = second;
 

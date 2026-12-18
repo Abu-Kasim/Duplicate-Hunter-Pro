@@ -231,8 +231,7 @@ pub fn run_scan(
         scan_id,
         config,
         cancel,
-        options.batch_size,
-        options.batch_byte_limit,
+        options,
         &mut progress,
         &mut reporter,
     );
@@ -306,8 +305,7 @@ fn scan_roots(
     scan_id: i64,
     config: &ScanConfig,
     cancel: &AtomicBool,
-    batch_size: usize,
-    batch_byte_limit: usize,
+    options: &ScanOptions,
     progress: &mut ScanProgress,
     reporter: &mut ProgressReporter<'_>,
 ) -> Result<(), ScanEngineError> {
@@ -316,7 +314,7 @@ fn scan_roots(
         .iter()
         .map(|path| comparison_key(path))
         .collect();
-    let mut buffer: Vec<NewFileEntry> = Vec::with_capacity(batch_size.min(100_000));
+    let mut buffer: Vec<NewFileEntry> = Vec::with_capacity(options.batch_size.min(100_000));
     let mut buffered_bytes = 0usize;
 
     'roots: for root in &config.roots {
@@ -459,7 +457,7 @@ fn scan_roots(
                 scan_status: FileScanStatus::Pending,
             });
 
-            if buffer.len() >= batch_size || buffered_bytes >= batch_byte_limit {
+            if buffer.len() >= options.batch_size || buffered_bytes >= options.batch_byte_limit {
                 flush_batch(database, scan_id, &mut buffer, progress)?;
                 buffered_bytes = 0;
                 persist_counters(database, scan_id, progress)?;
@@ -733,33 +731,32 @@ fn hash_group_sequential(
             }
             after_id = entry.id;
 
-            if reuse_enabled {
-                if let (Some(identity), Some(modified_at)) =
+            if reuse_enabled
+                && let (Some(identity), Some(modified_at)) =
                     (entry.file_identity.as_deref(), entry.modified_at)
-                {
-                    let cached = {
-                        let connection = database.connection()?;
-                        let repository = Repository::new(&connection);
-                        repository.find_reusable_hash(entry.size, modified_at, identity)?
-                    };
-                    if let Some(hash) = cached {
-                        apply_hash_result(
-                            database,
-                            scan_id,
-                            HashResult::Hashed {
-                                file_id: entry.id,
-                                path: entry.path.clone(),
-                                hash,
-                                bytes_hashed: 0,
-                                reused: true,
-                            },
-                            progress,
-                            updates,
-                            options.batch_size,
-                        )?;
-                        reporter.report(progress, Some(Path::new(&entry.path)), false);
-                        continue;
-                    }
+            {
+                let cached = {
+                    let connection = database.connection()?;
+                    let repository = Repository::new(&connection);
+                    repository.find_reusable_hash(entry.size, modified_at, identity)?
+                };
+                if let Some(hash) = cached {
+                    apply_hash_result(
+                        database,
+                        scan_id,
+                        HashResult::Hashed {
+                            file_id: entry.id,
+                            path: entry.path.clone(),
+                            hash,
+                            bytes_hashed: 0,
+                            reused: true,
+                        },
+                        progress,
+                        updates,
+                        options.batch_size,
+                    )?;
+                    reporter.report(progress, Some(Path::new(&entry.path)), false);
+                    continue;
                 }
             }
 
@@ -871,40 +868,39 @@ fn hash_group_parallel(
                         }
                         after_id = entry.id;
 
-                        if reuse_enabled {
-                            if let (Some(identity), Some(modified_at)) =
+                        if reuse_enabled
+                            && let (Some(identity), Some(modified_at)) =
                                 (entry.file_identity.as_deref(), entry.modified_at)
-                            {
-                                let cached = (|| -> Result<Option<Blake3Hash>, ScanEngineError> {
-                                    let connection = database.connection()?;
-                                    let repository = Repository::new(&connection);
-                                    Ok(repository.find_reusable_hash(
-                                        entry.size,
-                                        modified_at,
-                                        identity,
-                                    )?)
-                                })();
-                                match cached {
-                                    Ok(Some(hash)) => {
-                                        let result = HashResult::Hashed {
-                                            file_id: entry.id,
-                                            path: entry.path,
-                                            hash,
-                                            bytes_hashed: 0,
-                                            reused: true,
-                                        };
-                                        if result_tx.send(result).is_err() {
-                                            break 'produce;
-                                        }
-                                        continue;
-                                    }
-                                    Ok(None) => {}
-                                    Err(error) => {
-                                        if let Ok(mut slot) = producer_error.lock() {
-                                            *slot = Some(error.to_string());
-                                        }
+                        {
+                            let cached = (|| -> Result<Option<Blake3Hash>, ScanEngineError> {
+                                let connection = database.connection()?;
+                                let repository = Repository::new(&connection);
+                                Ok(repository.find_reusable_hash(
+                                    entry.size,
+                                    modified_at,
+                                    identity,
+                                )?)
+                            })();
+                            match cached {
+                                Ok(Some(hash)) => {
+                                    let result = HashResult::Hashed {
+                                        file_id: entry.id,
+                                        path: entry.path,
+                                        hash,
+                                        bytes_hashed: 0,
+                                        reused: true,
+                                    };
+                                    if result_tx.send(result).is_err() {
                                         break 'produce;
                                     }
+                                    continue;
+                                }
+                                Ok(None) => {}
+                                Err(error) => {
+                                    if let Ok(mut slot) = producer_error.lock() {
+                                        *slot = Some(error.to_string());
+                                    }
+                                    break 'produce;
                                 }
                             }
                         }

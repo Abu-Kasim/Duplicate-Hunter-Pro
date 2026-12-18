@@ -6,11 +6,10 @@
 //! Seeding goes straight through the repository so the measurements isolate
 //! result loading and export, not scanning.
 
-use std::fs;
 use std::time::{Duration, Instant};
 
 use duplicate_hunter_pro_lib::database::Database;
-use duplicate_hunter_pro_lib::database::repository::{PageRequest, Repository};
+use duplicate_hunter_pro_lib::database::repository::Repository;
 use duplicate_hunter_pro_lib::models::hash::Blake3Hash;
 use duplicate_hunter_pro_lib::models::scan::{NewFileEntry, ScanConfig};
 use duplicate_hunter_pro_lib::reports::{ExportFormat, export_scan_report};

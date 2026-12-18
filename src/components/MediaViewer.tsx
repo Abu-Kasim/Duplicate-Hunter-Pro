@@ -20,8 +20,10 @@ export function MediaViewer({ preview }: { preview: FilePreview }) {
 
   useEffect(() => {
     setFailed(false);
+    // Capture the element now: React detaches refs before passive-effect
+    // cleanup runs, so reading the ref inside the cleanup would be too late.
+    const element = mediaRef.current;
     return () => {
-      const element = mediaRef.current;
       if (element) {
         element.pause();
         element.removeAttribute("src");

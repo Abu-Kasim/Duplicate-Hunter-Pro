@@ -491,13 +491,13 @@ pub fn move_open_file(
     }
 
     let copied_hash = source.copy_to_new_file(destination, buffer)?;
-    if let Some(expected) = expected_hash {
-        if copied_hash != expected {
-            // The file changed after verification: keep the source and drop
-            // the copy we just made.
-            let _ = std::fs::remove_file(destination);
-            return Err(TransferError::SourceChanged);
-        }
+    if let Some(expected) = expected_hash
+        && copied_hash != expected
+    {
+        // The file changed after verification: keep the source and drop
+        // the copy we just made.
+        let _ = std::fs::remove_file(destination);
+        return Err(TransferError::SourceChanged);
     }
 
     source

@@ -54,13 +54,13 @@ pub fn migrate(connection: &mut Connection) -> DbResult<()> {
         rows.collect::<Result<HashSet<_>, _>>()?
     };
 
-    if let Some(highest) = applied.iter().copied().max() {
-        if highest > latest_version() {
-            return Err(DatabaseError::SchemaTooNew {
-                database: highest,
-                supported: latest_version(),
-            });
-        }
+    if let Some(highest) = applied.iter().copied().max()
+        && highest > latest_version()
+    {
+        return Err(DatabaseError::SchemaTooNew {
+            database: highest,
+            supported: latest_version(),
+        });
     }
 
     for migration in MIGRATIONS {

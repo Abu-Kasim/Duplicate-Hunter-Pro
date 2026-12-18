@@ -62,7 +62,9 @@ export function PdfViewer({ preview }: { preview: FilePreview }) {
     loadingTask.promise
       .then((document) => {
         if (cancelled) {
-          void loadingTask.destroy();
+          // Already closing: release the document and worker, ignoring a
+          // rejection during teardown.
+          loadingTask.destroy().catch(() => {});
           return;
         }
         documentRef.current = document;
@@ -81,7 +83,8 @@ export function PdfViewer({ preview }: { preview: FilePreview }) {
       renderTaskRef.current?.cancel();
       renderTaskRef.current = null;
       documentRef.current = null;
-      void loadingTask.destroy();
+      // Destroys the document, the render queue and the worker.
+      loadingTask.destroy().catch(() => {});
     };
   }, [content.url]);
 

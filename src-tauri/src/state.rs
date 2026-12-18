@@ -73,13 +73,12 @@ impl ScanManager {
 
     /// Releases the slot once the worker has finished.
     pub fn finish(&self, scan_id: i64) {
-        if let Ok(mut guard) = self.active.lock() {
-            if guard
+        if let Ok(mut guard) = self.active.lock()
+            && guard
                 .as_ref()
                 .is_some_and(|active| active.scan_id == scan_id)
-            {
-                *guard = None;
-            }
+        {
+            *guard = None;
         }
     }
 }

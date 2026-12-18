@@ -12,7 +12,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use duplicate_hunter_pro_lib::database::Database;
 use duplicate_hunter_pro_lib::database::repository::{PageRequest, Repository};

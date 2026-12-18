@@ -106,7 +106,7 @@ fn complete_scan_to_results_workflow() {
         assert_eq!(page.items.len(), 5);
 
         let group_ids: Vec<i64> = page.items.iter().map(|group| group.id).collect();
-        let mut members = repository
+        let members = repository
             .list_group_files_batched(&group_ids)
             .expect("batched members");
         assert_eq!(members.len(), 5);

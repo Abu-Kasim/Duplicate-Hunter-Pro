@@ -93,8 +93,8 @@ pub fn quarantine_files(
             if let Some(hash) = file.blake3_hash {
                 let key = (file.scan_id, hash);
                 *requested.entry(key).or_insert(0) += 1;
-                if !totals.contains_key(&key) {
-                    totals.insert(key, repository.count_files_by_hash(file.scan_id, hash)?);
+                if let std::collections::hash_map::Entry::Vacant(slot) = totals.entry(key) {
+                    slot.insert(repository.count_files_by_hash(file.scan_id, hash)?);
                 }
             }
         }

@@ -242,7 +242,7 @@ mod tests {
         fs::create_dir_all(&unicode).expect("create unicode dir");
 
         let text = unicode.display().to_string();
-        let report = validate_scan_roots(&[text.clone()]);
+        let report = validate_scan_roots(std::slice::from_ref(&text));
 
         assert_eq!(report.accepted.len(), 1);
         assert_eq!(report.accepted[0].path, text);
@@ -256,7 +256,7 @@ mod tests {
         fs::create_dir_all(&directory).expect("create dir");
 
         let with_trailing_separator = format!("{}\\", directory.display());
-        let report = validate_scan_roots(&[with_trailing_separator.clone()]);
+        let report = validate_scan_roots(std::slice::from_ref(&with_trailing_separator));
 
         assert_eq!(report.accepted.len(), 1);
         assert_eq!(report.accepted[0].path, with_trailing_separator);
