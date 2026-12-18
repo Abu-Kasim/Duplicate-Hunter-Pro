@@ -781,3 +781,320 @@ mod media_tests {
         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 }
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+    use crate::models::scan::{FileScanStatus, NewFileEntry, ScanConfig};
+    use tauri::http::StatusCode;
+    use tempfile::tempdir;
+
+    fn insert_file(database: &Database, path: &Path, extension: &str, size: u64) -> i64 {
+        let connection = database.connection().expect("lock database");
+        let repository = Repository::new(&connection);
+        let session = repository
+            .create_scan_session(&ScanConfig::default(), 1)
+            .expect("session");
+        repository
+            .insert_file(
+                session.id,
+                &NewFileEntry {
+                    path: path.display().to_string(),
+                    name: path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().to_string())
+                        .unwrap_or_default(),
+                    extension: Some(extension.to_string()),
+                    size,
+                    modified_at: None,
+                    created_at: None,
+                    blake3_hash: None,
+                    file_identity: None,
+                    scan_status: FileScanStatus::Pending,
+                },
+            )
+            .expect("insert")
+    }
+
+    fn setup(name: &str, content: &[u8]) -> (tempfile::TempDir, Database, std::path::PathBuf, i64) {
+        let directory = tempdir().expect("temp dir");
+        let database = Database::open(directory.path().join("audit.sqlite3")).expect("open");
+        let path = directory.path().join(name);
+        fs::write(&path, content).expect("write");
+        let file_id = insert_file(&database, &path, "mp3", content.len() as u64);
+        (directory, database, path, file_id)
+    }
+
+    fn header(response: &tauri::http::Response<Vec<u8>>, name: &str) -> Option<String> {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string)
+    }
+
+    fn record_identity(database: &Database, path: &Path, file_id: i64) {
+        let recorded = crate::scanner::identity::file_identity(path).expect("identity");
+        let connection = database.connection().expect("lock database");
+        connection
+            .execute(
+                "UPDATE files SET file_identity = ?1 WHERE id = ?2",
+                rusqlite::params![recorded, file_id],
+            )
+            .expect("record identity");
+    }
+
+    #[test]
+    fn range_request_matrix() {
+        let content: Vec<u8> = (0..10_000u32).map(|value| (value % 251) as u8).collect();
+        let (_directory, database, _path, file_id) = setup("matrix.mp3", &content);
+        let size = content.len() as u64;
+
+        // Initial request (no Range): whole body for a small file.
+        let response = media::serve_media(&database, file_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.body().as_slice(), content.as_slice());
+
+        // bytes=0- : full range with correct headers.
+        let response = media::serve_media(&database, file_id, Some("bytes=0-")).expect("serve");
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.body().as_slice(), content.as_slice());
+        assert_eq!(
+            header(&response, "content-range"),
+            Some(format!("bytes 0-{}/{}", size - 1, size))
+        );
+        assert_eq!(header(&response, "content-length"), Some(size.to_string()));
+        assert_eq!(
+            header(&response, "accept-ranges"),
+            Some("bytes".to_string())
+        );
+        assert_eq!(
+            header(&response, "content-type"),
+            Some("audio/mpeg".to_string())
+        );
+
+        // bytes=0-1023
+        let response = media::serve_media(&database, file_id, Some("bytes=0-1023")).expect("serve");
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.body().as_slice(), &content[..1024]);
+
+        // Suffix range.
+        let response = media::serve_media(&database, file_id, Some("bytes=-100")).expect("serve");
+        assert_eq!(response.body().as_slice(), &content[content.len() - 100..]);
+
+        // Open-ended range.
+        let response = media::serve_media(&database, file_id, Some("bytes=5000-")).expect("serve");
+        assert_eq!(response.body().as_slice(), &content[5000..]);
+
+        // Out-of-bounds range.
+        let response =
+            media::serve_media(&database, file_id, Some(&format!("bytes={size}-"))).expect("serve");
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(
+            header(&response, "content-range"),
+            Some(format!("bytes */{size}"))
+        );
+
+        // Malformed range.
+        let response = media::serve_media(&database, file_id, Some("bytes=abc")).expect("serve");
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+
+        // Multiple ranges are refused explicitly.
+        let response =
+            media::serve_media(&database, file_id, Some("bytes=0-10,20-30")).expect("serve");
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+    }
+
+    #[test]
+    fn empty_file_is_served_without_content() {
+        let (_directory, database, _path, file_id) = setup("empty.mp3", b"");
+
+        let response = media::serve_media(&database, file_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.body().is_empty());
+
+        let response = media::serve_media(&database, file_id, Some("bytes=0-")).expect("serve");
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+    }
+
+    #[test]
+    fn concurrent_range_requests_are_independent() {
+        let content: Vec<u8> = (0..100_000u32).map(|value| (value % 251) as u8).collect();
+        let (_directory, database, _path, file_id) = setup("concurrent.mp3", &content);
+
+        std::thread::scope(|scope| {
+            for worker in 0..8u64 {
+                let database = &database;
+                let content = &content;
+                scope.spawn(move || {
+                    for iteration in 0..25u64 {
+                        let start = ((worker * 25 + iteration) * 37) % 90_000;
+                        let range = format!("bytes={start}-{}", start + 99);
+                        let response =
+                            media::serve_media(database, file_id, Some(&range)).expect("serve");
+                        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+                        assert_eq!(
+                            response.body().as_slice(),
+                            &content[start as usize..start as usize + 100]
+                        );
+                    }
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn replaced_file_is_refused() {
+        let (_directory, database, path, file_id) = setup("original.mp3", &vec![1u8; 1000]);
+        record_identity(&database, &path, file_id);
+
+        // Replace the file: a new file object gets a new identity.
+        fs::remove_file(&path).expect("remove");
+        fs::write(&path, vec![2u8; 1000]).expect("recreate");
+
+        let response = media::serve_media(&database, file_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn symlink_replacement_is_refused() {
+        let (_directory, database, path, file_id) = setup("link-target.mp3", &vec![3u8; 500]);
+        record_identity(&database, &path, file_id);
+
+        let elsewhere = path.with_file_name("elsewhere.bin");
+        fs::write(&elsewhere, b"other content").expect("elsewhere");
+        fs::remove_file(&path).expect("remove");
+        if std::os::windows::fs::symlink_file(&elsewhere, &path).is_err() {
+            println!("symlink creation not permitted; test skipped");
+            return;
+        }
+
+        let response = media::serve_media(&database, file_id, None).expect("serve");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+}
+
+#[cfg(test)]
+mod fixture_tests {
+    use super::*;
+    use crate::models::scan::{FileScanStatus, NewFileEntry, ScanConfig};
+    use tauri::http::StatusCode;
+    use tempfile::tempdir;
+
+    fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+        haystack
+            .windows(needle.len())
+            .any(|window| window == needle)
+    }
+
+    /// Best-effort container identification from magic bytes only.
+    fn identify_container(bytes: &[u8]) -> &'static str {
+        if bytes.starts_with(b"RIFF") {
+            return match bytes.get(8..12) {
+                Some(b"WAVE") => "WAV (RIFF/WAVE)",
+                Some(b"AVI ") => "AVI (RIFF/AVI)",
+                _ => "RIFF (unknown)",
+            };
+        }
+        if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
+            if contains(bytes, b"webm") {
+                return "WebM (EBML DocType webm)";
+            }
+            if contains(bytes, b"matroska") {
+                return "Matroska (EBML)";
+            }
+            return "EBML (unknown)";
+        }
+        if bytes.get(4..8) == Some(b"ftyp") {
+            return "ISO-BMFF (ftyp)";
+        }
+        if bytes.starts_with(b"ID3")
+            || (bytes.len() > 1 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)
+        {
+            return "MPEG audio (MP3)";
+        }
+        "unknown"
+    }
+
+    fn insert_file(database: &Database, path: &Path, extension: &str, size: u64) -> i64 {
+        let connection = database.connection().expect("lock database");
+        let repository = Repository::new(&connection);
+        let session = repository
+            .create_scan_session(&ScanConfig::default(), 1)
+            .expect("session");
+        repository
+            .insert_file(
+                session.id,
+                &NewFileEntry {
+                    path: path.display().to_string(),
+                    name: path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().to_string())
+                        .unwrap_or_default(),
+                    extension: Some(extension.to_string()),
+                    size,
+                    modified_at: None,
+                    created_at: None,
+                    blake3_hash: None,
+                    file_identity: None,
+                    scan_status: FileScanStatus::Pending,
+                },
+            )
+            .expect("insert")
+    }
+
+    /// Run with:
+    /// `cargo test --lib audit_real_media_fixtures -- --ignored --nocapture`
+    ///
+    /// Fixtures are real files produced locally by VLC from the Windows Media
+    /// WAV (not committed to the repository). Levels reported separately:
+    /// protocol tested / container identified / codec identified / WebView2 verified.
+    #[test]
+    #[ignore = "acceptance audit: needs the generated media fixtures"]
+    fn audit_real_media_fixtures() {
+        let fixtures = std::env::var("DHP_MEDIA_FIXTURES").unwrap_or_else(|_| {
+            r"C:\DHP-Test-Data\AppData\Local\Temp\opencode\phaseb-fixtures".to_string()
+        });
+        let directory = tempdir().expect("temp dir");
+        let database = Database::open(directory.path().join("fixtures.sqlite3")).expect("open");
+
+        for name in [
+            "sample.wav",
+            "sample.mp3",
+            "sample.mp4",
+            "sample.webm",
+            "sample.avi",
+            "sample.mkv",
+            "sample.mov",
+        ] {
+            let path = Path::new(&fixtures).join(name);
+            if !path.exists() {
+                println!("{name}: NOT AVAILABLE (no licensed fixture)");
+                continue;
+            }
+            let bytes = std::fs::read(&path).expect("read fixture");
+            let container = identify_container(&bytes);
+            let extension = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .unwrap_or("");
+            let file_id = insert_file(&database, &path, extension, bytes.len() as u64);
+
+            let response =
+                media::serve_media(&database, file_id, Some("bytes=0-1023")).expect("serve");
+            assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT, "{name}");
+            assert_eq!(
+                response.body().as_slice(),
+                &bytes[..1024.min(bytes.len())],
+                "{name}"
+            );
+
+            println!(
+                "{name}: protocol tested = YES (206, {} bytes); container identified = {}; codec identified = NO; WebView2 playback verified = NO",
+                response.body().len(),
+                container
+            );
+        }
+    }
+}

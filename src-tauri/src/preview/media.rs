@@ -189,7 +189,39 @@ pub fn serve_media(
         Err(_) => return Ok(empty_response(StatusCode::NOT_FOUND, "file is missing")),
     };
 
+    // The opened file must still be the file recorded by the scan: a file
+    // replaced (or turned into a symlink) after scanning is refused.
+    match (
+        file.file_identity.as_deref(),
+        crate::scanner::identity::identity_from_handle(&handle).as_deref(),
+    ) {
+        (Some(recorded), Some(actual)) if recorded != actual => {
+            return Ok(empty_response(
+                StatusCode::FORBIDDEN,
+                "file identity changed since the scan",
+            ));
+        }
+        _ => {}
+    }
+
     let mime = mime_for_extension(&extension);
+    if file_size == 0 {
+        // No bytes exist: a plain request succeeds with an empty body, any
+        // Range request is unsatisfiable.
+        return Ok(match range_header {
+            Some(_) => Response::builder()
+                .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                .header(header::CONTENT_RANGE, "bytes */0")
+                .body(Vec::new())
+                .expect("static response"),
+            None => Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, mime)
+                .header(header::ACCEPT_RANGES, "bytes")
+                .body(Vec::new())
+                .expect("static response"),
+        });
+    }
     let (start, end, status) = match range_header {
         Some(value) => match parse_range(value, file_size, MAX_CHUNK_BYTES) {
             Ok((start, end)) => (start, end, StatusCode::PARTIAL_CONTENT),
@@ -238,7 +270,14 @@ pub fn serve_media(
             }
         }
     }
-    bytes.truncate(read_total);
+    if read_total < bytes.len() {
+        // The file shrank while streaming: never send a body shorter than the
+        // range promised in the headers.
+        return Ok(empty_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "file changed while streaming",
+        ));
+    }
     // The handle is dropped here: no resource survives the response.
 
     let mut builder = Response::builder()
