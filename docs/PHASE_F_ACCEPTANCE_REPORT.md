@@ -1,0 +1,186 @@
+# Phase F - Acceptance Report
+
+Date: 2026-12-19
+Branch: `feature/multiformat-preview` (not merged into `main`)
+Scope: Phase F only (test data, media generation, risk closure). No production code changed.
+Truth rule: every result below was actually produced by a command; nothing is predicted.
+
+## 1. Commands executed and real output
+
+### 1.1 Synthetic media generation
+
+Command (from `C:\DHP-Test-Data\Documents\DHP-GUI-Test-Data`):
+
+```
+pwsh -NoProfile -File C:\DHP-Test-Data\Documents\DHP-GUI-Test-Data\make-synthetic-media.ps1
+```
+
+Real output:
+
+```
+VLC version: 3,0,24,0
+wav written: 88244 bytes
+frames generated: 30 x 160x120
+avi written: 1816774 bytes
+AVI verified: vids at 108 ('DIB '), auds at 232, 160x120, 30 frames
+synthetic.wav: container=WAV codec=PCM channels=1 rate=44100 bits=16 duration=1s
+synthetic.avi: container=AVI video_handler='DIB ' (uncompressed DIB) audio=PCM 160x120 frames=30 fps=30 duration=1s
+synthetic.mp3: container=MP3 (MPEG sync) MPEG version bits=3 layer bits=1 bitrate=128kbps sampleRate=44100 channels=mono size=14210 duration~0.89s (computed from CBR)
+synthetic.mp4: container=MP4/ISO-BMFF video_codec='avc1' audio_codec='mp4a' duration=0.03s size=39264
+synthetic.webm: container=WebM/Matroska (EBML) video_codec='' audio_codec='A_VORBIS' size=6416
+```
+
+Two numbers in that run were wrong and were corrected afterwards (the media
+files themselves are unchanged):
+
+- MP4 duration: the parser read ISO-BMFF fields as little-endian. Corrected
+  (big-endian) `mvhd`: timescale 90000, duration 87812 -> **0.9757 s**,
+  confirmed by VLC `duration=975ms`.
+- WebM video codec: empty because there is **no video track**. VLC 3.0.24 in
+  this environment has no VP8/VP9 encoder
+  (`avcodec encoder error: cannot find encoder Google/On2's VP8 Video`).
+  The sample is audio-only (Vorbis). It is documented, not replaced with an
+  external sample. The previous fixture was audio-only too.
+- The SHA-256 listing at the end of the script printed nothing in that run
+  (`Get-ChildItem -Include` needs a wildcard path); the loop was fixed. The
+  hashes themselves are in `manifest.csv` and were re-verified independently.
+
+Also fixed in the generator before this run: `Invoke-Vlc` used `$input` as a
+parameter name. `$input` is a reserved PowerShell variable, so VLC received an
+empty path and hung for 19 minutes. Renamed to `$inputPath`.
+
+### 1.2 Independent media verification (VLC demux/decoder logs)
+
+No ffmpeg/ffprobe/MediaInfo is installed; VLC 3.0.24.0 was used as the
+independent verifier. Key lines:
+
+```
+=== synthetic.avi
+avi demux: stream[0] video(    ) 160x120 24bpp 30.000000fps
+avi demux: stream[1] rate:88200 scale:2 samplesize:2
+avi demux: stream[1] audio(0x1 - ) 1 channels 44100Hz 16bits
+using video decoder module "rawvideo" / using audio decoder module "araw"
+
+=== synthetic.mp4
+mp4 demux: adding track[Id 0x1] audio (enable)
+mp4 demux: adding track[Id 0x2] video (enable)
+mp4 demux: - [1] duration=975ms
+using audio decoder module "faad" / using video decoder module "avcodec"
+
+=== synthetic.webm
+mkv demux: | + Duration=897
+mkv demux: | + Track CodecId=A_VORBIS
+using audio decoder module "vorbis"
+
+=== synthetic.mp3
+using audio decoder module "mpg123"
+```
+
+### 1.3 Dataset regeneration
+
+```
+pwsh -NoProfile -File C:\DHP-Test-Data\Documents\DHP-GUI-Test-Data\generate-dataset.ps1
+```
+
+Real output (abridged to the summary lines):
+
+```
+total files: 33
+duplicate groups: 4
+duplicate files: 11
+unique files: 22
+manifest: C:\DHP-Test-Data\Documents\DHP-GUI-Test-Data\manifest.csv
+group (3): duplicates\triple-1.bin | triple-2.bin | triple-3.bin
+group (4): duplicates\pair-a.txt | pair-b.txt | nested\deeper\pair-c.txt | مجلد\نسخة.txt
+group (2): images\sample-png-copy.png | sample.png
+group (2): duplicates\ملف عربي.txt | نسخة.txt
+```
+
+Changes vs the previous dataset: media now comes from the 100% synthetic
+staging (not the old `phaseb-fixtures`), `video\sample.avi` was added, and
+`pdf\arabic.pdf` was added (Arabic rasterized into a valid PDF; standard PDF
+fonts cannot shape Arabic).
+
+### 1.4 Independent dataset verification
+
+```
+total files: 33
+duplicate groups: 4
+duplicate files: 11
+unique contents: 22
+recoverable bytes: 2090
+audio\sample.wav : identical=True     audio\sample.mp3 : identical=True
+video\sample.mp4 : identical=True     video\sample.webm : identical=True
+video\sample.avi : identical=True
+manifest rows: 33 ; manifest mismatches: 0
+```
+
+Other verified facts:
+
+- Arabic names on disk: `duplicates\ملف عربي.txt`, `duplicates\نسخة.txt`,
+  `duplicates\مجلد\نسخة.txt` (correct Unicode code points).
+- `pdf\arabic.pdf` (13,272 B): 5/5 xref object offsets valid, DCTDecode stream
+  length declared 12,594 = actual, JPEG SOI present, `%%EOF` present.
+- `corrupted.png` rejected by System.Drawing; `corrupted.pdf` has no `%PDF`
+  header; `empty.txt` 0 B; `misleading.mp4` and `unsupported.xyz` are text;
+  `large.bin` 52,428,800 B; `animated.gif` has 2 frames.
+
+### 1.5 Task 4 - BETA_RISKS closure
+
+`docs/BETA_RISKS.md` rewritten: all 11 items closed plus 2 owner-decision rows.
+
+| Status | Count |
+| --- | --- |
+| MITIGATED | 1 |
+| ACCEPTED | 5 |
+| DEFERRED | 7 |
+| OUT_OF_SCOPE | 0 |
+
+Deferred by owner decision (not reopened): installer signing, distribution
+channel, Office preview, Secure Erase on SSD, real power-loss test.
+
+### 1.6 Regression matrix
+
+| Command | Real result |
+| --- | --- |
+| `cargo test` (in `src-tauri`) | **155 passed, 0 failed, 18 ignored** (across all test binaries) |
+| `cargo clippy --all-targets` | **0 warnings, 0 errors** |
+| `cargo audit` | exit code **0** (1662 advisories loaded, 411 crate dependencies scanned) |
+| `npm test` | **7 files passed, 25 tests passed** in 10.96 s |
+
+Baseline confirmation: the documented baseline of **155 Rust + 25 Vitest**
+still holds exactly. No delta in passing tests.
+
+## 2. Verified automatically vs. still manual
+
+| Area | Automatic (done) | Manual (pending) |
+| --- | --- | --- |
+| Media files | Containers, codecs, durations, decoders (VLC) | Playback inside the app's WebView2 |
+| Test dataset | Counts, SHA-256, groups, Arabic names, corrupted samples | Nothing left |
+| Arabic PDF | Structure, xref, stream length, JPEG payload | Visual rendering in the PDF viewer |
+| Duplicate detection | Byte-level groups recomputed independently | UI display and grouping in the app |
+| Preview lifecycle | Component/stress tests (Vitest) | Real window behavior, memory over cycles |
+| RTL/LTR | Dictionaries and mechanics in code | Visual review in Arabic and English |
+| Installer | Exists, SHA-256 `914B3FF7...09DF32`, unsigned | Install/uninstall on a clean machine |
+| Risks | Documented and closed with statuses | Owner confirmation of the DEFERRED decisions |
+
+## 3. Remaining human-owner actions
+
+1. Run the GUI tests in `docs/PHASE_F_MANUAL_ACCEPTANCE_GUIDE.md` on the
+   installed 0.1.0 build (installer SHA-256 `914B3FF7715987346CB1E6EAAB28AF8903A3BBC11FE86B00CD297EFE9209DF32`).
+2. Fill the result column of each test with PASS / FAIL / NOT VERIFIED / BLOCKED
+   and return the observations (screenshots for failures).
+3. Review the ARABIC RTL and ENGLISH LTR layouts visually.
+4. Decide on installer signing and the distribution channel (currently
+   DEFERRED).
+5. Give the final Phase F acceptance decision (Beta Ready or not).
+6. Authorize (or not) the merge of `feature/multiformat-preview` into `main`
+   and the final installer build.
+
+## 4. Recommended next step
+
+The technical side of Phase F is complete and reproducible. The next step is
+the owner's GUI acceptance run using the guide above; if every test is PASS or
+documented, accept Phase F, then merge the branch and rebuild the final
+installer. If a test is FAIL, send the exact reproduction steps and the fix will
+be limited to that defect with a regression run.
