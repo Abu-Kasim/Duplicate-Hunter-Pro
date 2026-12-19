@@ -105,11 +105,17 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets && cargo test
 ## المطور والتواصل
 
 👨‍💻 المطور والتواصل
+
 تطوير: Abu Kasim
+
 جيت هاب: github.com/Abu-Kasim
+
 قناة التليجرام: t.me/programs_edditing
+
 المدونة الرسمية: filefreesy.blogspot.com
+
 كافة الروابط: linktr.ee/abukasim
+
 للتواصل المباشر: @Abu_Kasim
 
 ## الترخيص
