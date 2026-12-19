@@ -303,3 +303,39 @@ pwsh -NoProfile -File scripts/phase_f/monitor-network.ps1 -DurationSeconds 180
 5. No file was changed, lost or moved without an explicit operation.
 
 **NO-GO** if any check FAILs, any file is lost or silently changed, any external connection is unexplained, or the application crashes.
+
+---
+
+## Addendum 4 (2026-12-19) - Final installer rebuild
+
+Rebuilt the NSIS installer from the current branch after removing the previous bundle outputs (`bundle/nsis` and `bundle/msi`). No `cargo clean` was run: production code is unchanged since `f439e4e` and a full recompile would not change the result.
+
+Build command:
+
+`
+npm run tauri build -- --bundles nsis
+`
+
+Real output (key lines):
+
+`
+Finished elease profile [optimized] target(s) in 2m 20s
+Built application at: ...\src-tauri\target\release\duplicate-hunter-pro.exe
+Running makensis to produce ...\bundle\nsis\Duplicate Hunter Pro_0.1.0_x64-setup.exe
+Finished 1 bundle at: ...
+`
+
+One Vite warning was printed (JS chunk size above the recommended limit); it is informational and the production build succeeded.
+
+New installer identity (supersedes every earlier fingerprint in this report and in the guide):
+
+- File: `Duplicate Hunter Pro_0.1.0_x64-setup.exe`
+- Size: 3,293,738 bytes
+- SHA-256: `9219DC8F71AEBAD195875C51C711ECBB7B80785657C65975BC7C3F8DF3AA77F4`
+- Built: 2026-12-19 14:43 from production code identical to `f439e4e` (HEAD `9088212`)
+
+Why the hash differs from `A0D76EAD...1303CE`: the production source is identical (verified with `git diff --stat f439e4e..HEAD -- src-tauri/src src` = empty), so no code change is involved. NSIS installers embed build timestamps and are not byte-reproducible; the 153-byte size difference is consistent with metadata, not with code. This cannot be attributed at the byte level without diffing the binaries.
+
+Pre-build baseline re-run for this build: 155 Rust passed / 0 failed / 18 ignored, 25 Vitest passed, clippy 0 warnings, `cargo audit` exit 0.
+
+Phase F is still NOT accepted: the owner's GUI checks remain (see `scripts/phase_f/OWNER_CHECKLIST.md`).

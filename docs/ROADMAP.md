@@ -145,3 +145,14 @@ phase starts. No phase ships simulated results.
 ## Phase 7 — Release
 - Windows installer (NSIS/MSI), icons, versioning, error logging, signing
   decision, user documentation.
+
+## Current build identity (2026-12-19)
+
+- File: `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS, unsigned)
+- Size: 3,293,738 bytes
+- SHA-256: `9219DC8F71AEBAD195875C51C711ECBB7B80785657C65975BC7C3F8DF3AA77F4`
+- Source: production code identical to `f439e4e` (HEAD `9088212` at build time)
+- Build command: `npm run tauri build -- --bundles nsis`
+- Supersedes: `A0D76EAD...1303CE` (3,293,891 bytes); NSIS output is not byte-reproducible
+  (embedded timestamps), so the hash changes on every rebuild of the same source.
+- Phase F acceptance is still pending the owner's GUI checks.
