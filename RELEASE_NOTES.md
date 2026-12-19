@@ -9,6 +9,7 @@ managing them safely. Nothing is uploaded anywhere.
 | --- | --- |
 | Installer | `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS, 3,332,107 bytes) |
 | SHA-256 | `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA` |
+| Built from | commit `f97f69d` on `feature/multiformat-preview` (MIT licensed) |
 | Product name | Duplicate Hunter Pro |
 | Bundle identifier | `com.duplicatehunter.pro` |
 | Version | 0.1.0 (Beta) |
@@ -97,6 +98,7 @@ folder. See the user guide for the verified restore procedure.
 | --- | --- |
 | المثبّت | `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS، 3,332,107 بايت) |
 | SHA-256 | `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA` |
+| المصدر | الالتزام `f97f69d` على `feature/multiformat-preview` (رخصة MIT) |
 | معرف الحزمة | `com.duplicatehunter.pro` |
 | الإصدار | 0.1.0 (بيتا) |
 

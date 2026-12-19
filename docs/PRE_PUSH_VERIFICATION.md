@@ -150,3 +150,16 @@ A second, owner-authorized scoped scrub was executed afterwards:
 - `C:\DHP-Test-Data\images\sample.png` is still in quarantine from the GUI test
   (one file, restorable with one click from the Quarantine page). No data loss.
 - No remote, release, tag or push was created by this verification.
+
+---
+
+## 11. Final sign-off
+
+Date: 2026-12-19
+
+- Verified pre-sign-off HEAD: `505bee3` (branch `main`, clean tree).
+- Tag: `v0.1.0` (annotated, message "Duplicate Hunter Pro 0.1.0 (installer E4F702A9)"), created on the release commit that contains this section.
+- Task-1 verification result: clean tree; no remotes; the four pre-consolidation tags unchanged; `refs/original` empty; local-path searches (both slash forms) = 0; public links preserved (10 + 7); installer `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA`, 3,332,107 bytes.
+- The references to `bfc562f` / `d5a9f59` in this file are a historical record only (they were rewritten to `f97f69d` / `7001f2d`); they are not current hashes.
+- Local-only and ignored: `001/`, `*.rar`, `src-tauri/target/`, `node_modules/`, `dist/`, local databases and the quarantine folder.
+- Manual steps for the owner: create the empty GitHub repository, add the remote, push `main` + tags + the feature branch, create the `v0.1.0` release with `docs/GITHUB_RELEASE_BODY.md`, attach the installer, then verify the published repository in a private window.
