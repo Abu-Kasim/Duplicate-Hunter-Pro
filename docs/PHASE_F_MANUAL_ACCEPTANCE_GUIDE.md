@@ -76,7 +76,7 @@ Result vocabulary (use exactly one per test):
 | H2 | Preview `sample.mp3` | Same | |
 | I1 | Preview `english-single.pdf` | Page rendered, page 1/1, zoom works | |
 | I2 | Preview `english-multipage.pdf` | 3 pages, navigation works, page counter correct | |
-| I3 | Preview `arabic.pdf` | The Arabic text is visible and readable in the rendered page | |
+| I3 | Preview `arabic.pdf` | The Arabic text is visible and readable in the rendered page (the Arabic is rasterized into an image - visual check only, text selection is not expected) | |
 | I4 | Try a password-protected PDF (if you have one) | Clear "password/encrypted" message, no crash | |
 | J1 | Preview `corrupted.png` | Clear error message; no broken image, no crash | |
 | J2 | Preview `corrupted.pdf` | Clear error message | |

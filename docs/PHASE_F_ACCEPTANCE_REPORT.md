@@ -151,6 +151,11 @@ channel, Office preview, Secure Erase on SSD, real power-loss test.
 Baseline confirmation: the documented baseline of **155 Rust + 25 Vitest**
 still holds exactly. No delta in passing tests.
 
+The 18 ignored Rust tests are heavy benchmarks and environment-bound tests
+kept out of CI by design: 10 in `benchmarks.rs`, 2 hashing (4 GiB file,
+throughput), 2 performance (large results, huge group), 1 scanner throughput,
+1 hashing-stage profile, 2 preview (large image, real media fixtures).
+
 ## 2. Verified automatically vs. still manual
 
 | Area | Automatic (done) | Manual (pending) |
