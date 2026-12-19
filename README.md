@@ -1,87 +1,117 @@
 # Duplicate Hunter Pro
 
-Local-first Windows desktop application for detecting and safely managing
-duplicate files. Built with **Tauri 2 · Rust · React · TypeScript · SQLite ·
-BLAKE3 · Tailwind CSS**.
+تطبيق سطح مكتب لـ Windows لاكتشاف الملفات المكررة وإدارتها بأمان — يعمل محلياً بالكامل دون رفع أي ملف أو بيانات إلى الإنترنت.
 
-Nothing is uploaded anywhere: scanning, hashing and storage happen on your
-machine.
+**v0.1.0 (Beta)** · مبني بـ Tauri 2 · Rust · React · TypeScript · SQLite · BLAKE3 · Tailwind CSS
 
-> **Status: Phase 0 (foundation).** The application shell, module structure,
-> i18n and documentation exist. The scanner engine, database layer and file
-> management are not implemented yet. No placeholder ever shows simulated
-> results.
+## المميزات (المنفّذ فعلياً في v0.1.0)
 
-## Prerequisites (Windows 11)
+- **فحص تعاودي للمجلدات والأقراص**: جذور متعددة، تضمين المجلدات الفرعية أو استبعادها، استثناءات، مسارات Unicode وطويلة، ومعالجة أخطاء الصلاحيات دون تجاهلها.
+- **كشف التكرار الدقيق**: بصمة BLAKE3 كاملة للمحتوى، مع فلترة بحسب الحجم، والتحقق من استقرار الملف قبل التجزئة وبعدها، وتجميع فقط الملفات السليمة المتطابقة فعلياً.
+- **نتائج قابلة للإدارة**: مجموعات التكرار مع أعضائها ومساراتها وأحجامها، تصفية وترتيب من قاعدة البيانات، وترقيم صفحات، وتصدير CSV / JSON / HTML.
+- **معاينة داخل التطبيق**: صور (PNG, JPEG, WebP, BMP, GIF)، صوت (MP3, WAV, FLAC, OGG, M4A)، فيديو (MP4, WebM, MOV, AVI, MKV حسب الكودك المتاح في WebView2)، PDF، وملفات نصية شائعة.
+- **الحجر المؤقت قبل الحذف**: نقل الملفات إلى مجلد حجر بعد التحقق من الهوية والحجم والبصمة، مع تأكيد صريح، وإمكانية الاستعادة دائماً.
+- **حذف نهائي محدود**: للملفات الموجودة في الحجر فقط، بعد تأكيد صريح وإعادة تحقق.
+- **سجل الفحوصات** محفوظ في SQLite مع استرداد الجلسات المنقطعة.
+- **واجهة عربية/إنجليزية** مع دعم RTL/LTR كامل.
+- **محلي بالكامل**: لا رفع، لا إحصاءات، لا اتصال بالشبكة أثناء التشغيل.
 
-| Tool | Purpose | Check |
-| ---- | ------- | ----- |
-| Rust (stable ≥ 1.85) via [rustup](https://rustup.rs) | Backend | `rustc --version` |
-| MSVC Build Tools + Windows SDK | Rust linker on Windows | `link.exe` available after install |
-| Node.js 20+ and npm | Frontend | `node --version` |
-| WebView2 runtime | Tauri window (preinstalled on Windows 11) | — |
-| Git | Version control | `git --version` |
+## التقنيات
 
-## Getting started
+| المكوّن | التقنية |
+| --- | --- |
+| إطار سطح المكتب | Tauri 2 |
+| الخلفية | Rust |
+| الواجهة | React 19 + TypeScript |
+| التنسيق | Tailwind CSS |
+| قاعدة البيانات | SQLite (rusqlite, WAL) |
+| بصمة الملفات | BLAKE3 |
+| الاختبارات | Rust tests + Vitest |
+
+## لقطات الشاشة
+
+| فحص الملفات | نتائج التكرار |
+| --- | --- |
+| ![Scan Files](docs/assets/scan-files.png) | ![Duplicate Results](docs/assets/duplicate-results.png) |
+
+| معاينة صورة | معاينة PDF |
+| --- | --- |
+| ![Image preview](docs/assets/preview-image.png) | ![PDF preview](docs/assets/preview-pdf.png) |
+
+| الحجر المؤقت | الإعدادات |
+| --- | --- |
+| ![Quarantine](docs/assets/quarantine.png) | ![Settings](docs/assets/settings.png) |
+
+## التثبيت
+
+1. نزّل المثبّت من صفحة GitHub Releases (لا يُحفظ المثبّت داخل المستودع):
+
+   ```
+   Duplicate Hunter Pro_0.1.0_x64-setup.exe
+   الإصدار: 0.1.0
+   SHA-256: F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96
+   ```
+
+2. تحقق من البصمة قبل التشغيل:
+
+   ```powershell
+   Get-FileHash "Duplicate Hunter Pro_0.1.0_x64-setup.exe" -Algorithm SHA256
+   ```
+
+3. شغّل المثبّت (تثبيت لكل مستخدم، لا يتطلب صلاحيات Administrator) وافتح **Duplicate Hunter Pro** من قائمة ابدأ.
+
+> ملاحظة: المثبّت غير موقّع رقمياً حالياً، لذا قد يظهر تنبيه SmartScreen. هذه نسخة Beta.
+
+## الاستخدام باختصار
+
+1. من صفحة **فحص الملفات** أضف مجلدات أو قرصاً، وحدد الخيارات، ثم **بدء الفحص**.
+2. تابع التقدم (اكتشاف/حفظ/تجزئة/أخطاء) ثم افتح **نتائج التكرار**.
+3. راجع كل مجموعة، عاين الملفات، ثم انسخ ما تريد إلى **الحجر المؤقت** (بعد التأكيد) بدل الحذف المباشر.
+4. من **الحجر المؤقت** استعد أي ملف، أو احذف نهائياً ما لم تعد بحاجته.
+5. من **سجل الفحوصات** ارجع إلى نتائج أي فحص سابق، ومن **الإعدادات** تحكم بسياسة إعادة استخدام البصمات وعدد عمال التجزئة واللغة.
+
+## الأمان والخصوصية
+
+- كل المعالجة محلية: لا تُرفع الملفات أو أسماءها أو نتائج الفحص إلى أي خادم.
+- لا telemetry ولا تتبع ولا تحديث تلقائي.
+- العمليات الإتلافية محمية: حجر أولاً، تأكيد صريح، تحقق من الهوية والبصمة، وعدم الكتابة فوق ملف موجود.
+- الحذف النهائي لا يضمن المحو الفيزيائي للبيانات على SSD.
+- المثبّت غير موقّع رقمياً في هذه النسخة.
+
+## البناء من المصدر
+
+المتطلبات: Windows 11، Rust (stable) عبر rustup، MSVC Build Tools + Windows SDK، Node.js 20+، WebView2 (مثبت مسبقاً عادة).
 
 ```bash
-npm install        # frontend dependencies
-npm run tauri dev  # run the desktop app (requires Rust + MSVC)
+npm install
+npm run tauri dev      # تشغيل نسخة التطوير
+npm run tauri build    # بناء المثبّت (NSIS)
 ```
 
-Frontend-only preview (no backend):
+فحوص الجودة:
 
 ```bash
-npm run dev
+npm run typecheck
+npm test
+cd src-tauri && cargo fmt --check && cargo clippy --all-targets && cargo test
 ```
 
-## Scripts
+## خريطة الطريق
 
-| Script | Description |
-| ------ | ----------- |
-| `npm run dev` | Vite dev server on port 1420 |
-| `npm run build` | TypeScript check + production frontend build |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run tauri` | Tauri CLI (`tauri dev`, `tauri build`, …) |
+- **Phase 5 (مؤجلة، خارج نطاق v0.1.0)**: تشابه الصور بالبصمات الإدراكية (aHash/dHash/pHash)، وتحليل الفيديو ومقارنة الإطارات.
+- **Phase 6**: تحسينات الأداء والفحص التزايدي على نطاق ملايين الملفات.
+- التفاصيل في [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Project structure
+## المطور والتواصل
 
-```
-src/                 React + TypeScript frontend
-  app/               Root composition and window shell
-  components/        Reusable UI components
-  pages/             One component per main page
-  services/          Typed Tauri IPC wrappers
-  hooks/             Stateful React helpers
-  store/             Cross-page client state
-  types/             TypeScript mirrors of Rust models
-  i18n/              English/Arabic dictionaries, RTL support
-  utils/             Pure helpers
-src-tauri/           Rust backend (Tauri 2)
-  src/
-    commands/        Tauri command bridge
-    models/          Domain models (serde, camelCase)
-    scanner/         Filesystem discovery       (Phase 2)
-    engine/          Hashing and detection      (Phase 2)
-    database/        SQLite persistence         (Phase 2)
-    file_manager/    Quarantine and restore     (Phase 4)
-    scheduler/       Tasks and cancellation     (Phase 2)
-docs/                Engineering documentation
-```
+👨‍💻 المطور والتواصل
+تطوير: Abu Kasim
+جيت هاب: github.com/Abu-Kasim
+قناة التليجرام: t.me/programs_edditing
+المدونة الرسمية: filefreesy.blogspot.com
+كافة الروابط: linktr.ee/abukasim
+للتواصل المباشر: @Abu_Kasim
 
-## Documentation
+## الترخيص
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Security model](docs/SECURITY.md)
-- [Database design](docs/DATABASE.md)
-- [Algorithms](docs/ALGORITHMS.md)
-- [Roadmap](docs/ROADMAP.md)
-- Project planning material: `Duplicate Hunter Pro 1.md`,
-  `MASTER PROMPT - Duplicate Hunter Pro.md`
-
-## Engineering principles
-
-1. Accuracy before anything else: a duplicate is proven, not guessed.
-2. Safety: no deletion without verification, confirmation and a way back.
-3. Speed and low resource usage, measured by real benchmarks.
-4. No fake data, no simulated success, ever.
+لا يوجد ملف ترخيص في هذا المستودع حتى الآن. الحقوق محفوظة للمطور، ولا يُمنح أي ترخيص صريح للاستخدام أو إعادة التوزيع قبل إضافته.

@@ -31,14 +31,26 @@ pnpm-debug.log*
 *.local
 *.pem
 *.key
+*.pfx
 secrets/
 
+# Local session exports and archives (never commit)
+001/
+*.rar
+
+# Binaries and installers (distributed through GitHub Releases, not git)
+*.exe
+*.msi
+
+# Test coverage output
+coverage/
+
 # Editor and OS files
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 .idea/
 .DS_Store
 Thumbs.db
+desktop.ini
 *.suo
 *.ntvs*
 *.njsproj

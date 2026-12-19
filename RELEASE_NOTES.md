@@ -7,8 +7,8 @@ managing them safely. Nothing is uploaded anywhere.
 
 | Item | Value |
 | --- | --- |
-| Installer | `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS, 2,443,023 bytes) |
-| SHA-256 | `3D6388141D7166A686DB43FD9B84906E6323A99A01B14C4326047FB1030F2104` |
+| Installer | `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS, 3,292,474 bytes) |
+| SHA-256 | `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96` |
 | Product name | Duplicate Hunter Pro |
 | Bundle identifier | `com.duplicatehunter.pro` |
 | Version | 0.1.0 (Beta) |
@@ -37,6 +37,9 @@ Get-FileHash ".\Duplicate Hunter Pro_0.1.0_x64-setup.exe" -Algorithm SHA256
   during hashing are rejected, never grouped).
 - Exact duplicate detection with hardlink-aware grouping.
 - Results browser with filters, ordering and duplicate/recoverable summaries.
+- In-app preview: images (PNG, JPEG, WebP, BMP, GIF), audio (MP3, WAV, FLAC, OGG, M4A),
+  video (MP4, WebM, MOV, AVI, MKV per available WebView2 codec), PDF and common text files.
+- CSV / JSON / HTML report export.
 - Safe quarantine with verified moves (no overwrite), restore, and
   confirmed permanent deletion.
 - Full audit trail in SQLite (`operations`, `quarantine_items`).
@@ -92,8 +95,8 @@ folder. See the user guide for the verified restore procedure.
 
 | البند | القيمة |
 | --- | --- |
-| المثبّت | `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS، 2,443,023 بايت) |
-| SHA-256 | `3D6388141D7166A686DB43FD9B84906E6323A99A01B14C4326047FB1030F2104` |
+| المثبّت | `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS، 3,292,474 بايت) |
+| SHA-256 | `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96` |
 | معرف الحزمة | `com.duplicatehunter.pro` |
 | الإصدار | 0.1.0 (بيتا) |
 
