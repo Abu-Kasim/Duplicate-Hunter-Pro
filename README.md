@@ -108,16 +108,16 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets && cargo test
 
 تطوير: Abu Kasim
 
-جيت هاب: github.com/Abu-Kasim
+جيت هاب: https://github.com/Abu-Kasim
 
-قناة التليجرام: t.me/programs_edditing
+قناة التليجرام https://t.me/programs_edditing
 
-المدونة الرسمية: filefreesy.blogspot.com
+المدونة الرسمية https://filefreesy.blogspot.com
 
-كافة الروابط: linktr.ee/abukasim
+كافة الروابط https://linktr.ee/abukasim
 
-للتواصل المباشر: @Abu_Kasim
+للتواصل https://t.me/Abu_Kasim
 
-## الترخيص
+##الترخيص
 
 هذا المشروع مرخّص تحت رخصة **MIT** — انظر ملف [LICENSE](LICENSE).
