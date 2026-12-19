@@ -213,3 +213,20 @@ The first GUI preview tests found a real defect: pdf.js could not open any PDF i
 - Source: `f56a336` on `feature/multiformat-preview`, unsigned.
 
 Still not verified: Arabic PDF rendering, GIF animation, text preview, rapid switching, quarantine/restore/purge GUI flow, RTL/LTR visual review.
+
+---
+
+## Addendum 2 (2026-12-19, GIF preview)
+
+The GUI preview matrix (real 20-file scan: image, video, audio, PDF EN/AR, text, corrupted PNG, misleading MP4, unsupported xyz, GIF) found one more defect: GIF was rejected with "cannot preview this type (image/gif)". Root cause: the `image` crate had no `gif` feature and `preview_image` had an explicit whitelist (plus `is_image_extension`) without GIF. Fix in commit `f439e4e` (3 files): enable the feature, accept `ImageFormat::Gif` (`image/gif`), add the extension, and add GIF to the format test.
+
+Verified after the fix in the real window: the GIF group previews and the frame is displayed. The two captures 1.5 s apart were identical, so animation is NOT proven by capture - only that the GIF renders.
+
+New validation installer identity (supersedes the previous one):
+- Size: 3,293,891 bytes
+- SHA-256: `A0D76EAD6FD94E0FD37953A2A375D1771C1E1ADE76371DB85D110845A51303CE`
+- Source: `f439e4e` on `feature/multiformat-preview`, unsigned.
+
+Regression after the fix: 155 Rust passed / 0 failed, clippy 0 warnings, `cargo audit` exit 0. Vitest: 25 passed on rerun; one PreviewStress test failed once and passed on immediate rerun twice - a timing-flaky stress test, not reproducible, worth stabilizing later.
+
+Also verified in the GUI during this round: quarantine -> restore of a duplicate copy (explicit confirmation both ways; the restored file's SHA-256 matched exactly), and the Arabic PDF rendering.

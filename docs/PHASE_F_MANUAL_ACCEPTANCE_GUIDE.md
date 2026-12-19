@@ -3,7 +3,7 @@
 Date: 2026-12-19
 Applies to: Duplicate Hunter Pro 0.1.0 (NSIS x64 installer, unsigned)
 Installer: `src-tauri\target\release\bundle\nsis\Duplicate Hunter Pro_0.1.0_x64-setup.exe`
-Installer SHA-256: `37C0518203E52C8EFDFE852CF5738CE65EF79A99EE6E34A78FB22E680F12EB23`
+Installer SHA-256: `A0D76EAD6FD94E0FD37953A2A375D1771C1E1ADE76371DB85D110845A51303CE`
 Built from commit: `9573d64` on `feature/multiformat-preview`
 
 Result vocabulary (use exactly one per test):
