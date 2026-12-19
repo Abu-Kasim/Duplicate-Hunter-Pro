@@ -4,7 +4,7 @@ Date: 2026-12-19
 Applies to: Duplicate Hunter Pro 0.1.0 (NSIS x64 installer, unsigned)
 Installer: `src-tauri\target\release\bundle\nsis\Duplicate Hunter Pro_0.1.0_x64-setup.exe`
 Installer SHA-256: `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA`
-Built from commit: `9573d64` on `feature/multiformat-preview`
+Built from commit: `f97f69d` on `feature/multiformat-preview`
 
 Result vocabulary (use exactly one per test):
 **PASS** = directly observed working. **FAIL** = defect reproduced.

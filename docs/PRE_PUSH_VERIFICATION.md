@@ -10,8 +10,7 @@ Nothing was pushed. No remote was added.
 - `git reflog expire --expire=now --all` and `git gc --prune=now --aggressive`: executed.
 - The empty `.git/refs/original` directory was removed.
 - `git for-each-ref refs/original/` after: **empty**; directory no longer exists.
-- `git log --all -p -S "<local user path>"`: **one commit remains** - `bfc562f`
-  (see section 8). The current tree is clean (`git grep` = 0).
+- `git log --all -p -S "<local user path>"`: **0 commits** (the second scoped scrub removed the last occurrence; see section 8). The current tree is clean (`git grep` = 0).
 
 ## 2. Tags
 
@@ -41,17 +40,17 @@ $ git status --short
 (clean; 001/ and *.rar are ignored)
 
 $ git log -1 --oneline
-bfc562f Pre-publication: scrub local paths from history, ...
+f97f69d Pre-publication: scrub local paths from history, ...
 
 $ git log --oneline -5 main
-bfc562f, ec6dbe7, f2f7028, 3620295, 4f32868
+f97f69d, ec6dbe7, f2f7028, 3620295, 4f32868
 
 $ git remote -v
 (no remotes)
 ```
 
-`main` and `feature/multiformat-preview` were both at `bfc562f` before this
-documentation commit (fast-forward merge, no conflicts).
+`main` and `feature/multiformat-preview` were both at `f97f69d` before the
+documentation commit that followed (fast-forward merge, no conflicts).
 
 ## 4. Documentation fingerprints
 
@@ -109,14 +108,24 @@ README.md, docs/PHASE_F_ACCEPTANCE_REPORT.md, src/i18n/ar.ts, src/i18n/en.ts,
 src/pages/SettingsPage.test.tsx
 ```
 
-## 8. One historical occurrence of the local path (owner decision)
+## 8. Second scoped scrub - local path fully removed
 
-After the scrub, commit `bfc562f` reintroduced the local user path once, in
-Addendum 6 of the acceptance report (the backup bundle location). It was fixed
-in the current tree by this commit. Removing it from history would require
-another rewrite - **not done** (forbidden in this task). Options for the owner:
-accept it (the path is the owner's own account name, no secret), or authorize a
-second scrub. Nothing else in history contains the path.
+The first scrub left one historical occurrence: the rewritten commit `f97f69d`
+(ex-`bfc562f`) contained the local user path once, in Addendum 6 of the
+acceptance report (the backup bundle location).
+
+A second, owner-authorized scoped scrub was executed afterwards:
+
+- Scope: only the two tip commits (`bfc562f^..main`); older commits and the four
+  tags were not touched.
+- Replacement: the local path forms were replaced with `<USERPROFILE>`.
+- A new backup bundle was created **outside the repository** before the rewrite
+  (kept alongside the first one; neither is written into any tracked file).
+- Result: `git log --all -p -S "<local user path>"` = **0** for both forms;
+  `refs/original` is empty; tags unchanged.
+- New hashes: `bfc562f` -> `f97f69d`, `d5a9f59` -> `7001f2d`.
+- The installer `E4F702A9...C6EA` (3,332,107 bytes) did not change: the rewrite
+  touched documentation only, never the binary.
 
 ## 9. Owner checklist before pushing
 
