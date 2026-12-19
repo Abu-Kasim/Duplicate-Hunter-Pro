@@ -7,8 +7,8 @@ Installer for all tests:
 
 ```
 src-tauri\target\release\bundle\nsis\Duplicate Hunter Pro_0.1.0_x64-setup.exe
-SHA-256 F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96
-size 3,292,474 bytes
+SHA-256 E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA
+size 3,332,107 bytes
 ```
 
 ## A. Reinstall the current build (required first)
@@ -19,7 +19,7 @@ The copy installed on this machine predates the PDF and GIF fixes.
 | --- | --- |
 | A1. `Get-FileHash "Duplicate Hunter Pro_0.1.0_x64-setup.exe" -Algorithm SHA256` | equals the SHA-256 above |
 | A2. Run the installer (per-user, no admin) | installs 0.1.0 over the old copy |
-| A3. Launch from the Start Menu | window opens, dashboard shows 0.1.0 |
+| A3. Launch from the Start Menu | window opens on Scan Files; version 0.1.0 is visible in Settings -> About the Developer |
 
 Result: ______
 
@@ -41,7 +41,7 @@ Result: ______
 | Step | Expected |
 | --- | --- |
 | C1. Switch the UI to English (bottom of the sidebar) | all text switches to English, direction LTR |
-| C2. Dashboard, Scan Files, Duplicate Results | no clipped text, no overlapping buttons, tables aligned |
+| C2. Scan Files, Duplicate Results, Quarantine, Scan History, Settings (the five working sections) | no clipped text, no overlapping buttons, tables aligned |
 | C3. Preview dialog | title, buttons and controls readable and aligned |
 | C4. File paths and Arabic file names | displayed without mojibake, path direction readable |
 | C5. Switch back to Arabic | RTL restored correctly |

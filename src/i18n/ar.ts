@@ -186,6 +186,15 @@ export const ar: Record<TranslationKey, string> = {
   "settings.hashWorkers": "عمال التجزئة",
   "settings.hashWorkersHint":
     "زيادة العمال تتداخل مع انتظار الوصول للملفات وقد تسرّع التجزئة، لكنها تزيد نشاط القرص واستهلاك الذاكرة (لكل عامل مخزنه). النطاق المسموح 1–8؛ الافتراضي 1.",
+  "settings.about.title": "حول المطور",
+  "settings.about.heading": "👨‍💻 المطور والتواصل",
+  "settings.about.developedBy": "تطوير: Abu Kasim",
+  "settings.about.github": "جيت هاب: github.com/Abu-Kasim",
+  "settings.about.telegram": "قناة التليجرام: t.me/programs_edditing",
+  "settings.about.blog": "المدونة الرسمية: filefreesy.blogspot.com",
+  "settings.about.links": "كافة الروابط: linktr.ee/abukasim",
+  "settings.about.contact": "للتواصل المباشر: @Abu_Kasim",
+  "settings.about.version": "الإصدار",
 
   "language.english": "English",
   "language.arabic": "العربية",

@@ -31,6 +31,7 @@ use crate::state::{AppState, ScanManager};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .register_uri_scheme_protocol("dhpmedia", |context, request| {
             // Only a database file id crosses the boundary; the path comes
             // from the database inside serve_media.

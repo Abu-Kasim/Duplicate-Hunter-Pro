@@ -3,7 +3,7 @@
 Date: 2026-12-19
 Applies to: Duplicate Hunter Pro 0.1.0 (NSIS x64 installer, unsigned)
 Installer: `src-tauri\target\release\bundle\nsis\Duplicate Hunter Pro_0.1.0_x64-setup.exe`
-Installer SHA-256: `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96`
+Installer SHA-256: `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA`
 Built from commit: `9573d64` on `feature/multiformat-preview`
 
 Result vocabulary (use exactly one per test):
@@ -142,4 +142,4 @@ Two owner-run scripts were added for the remaining human checks. They are not ru
 | `scripts/phase_f/monitor-network.ps1` | Samples TCP/UDP endpoints of the app process tree, flags non-loopback endpoints as EXTERNAL, writes a CSV | `pwsh -NoProfile -File scripts/phase_f/monitor-network.ps1 -DurationSeconds 180` while using the app |
 | `scripts/phase_f/OWNER_CHECKLIST.md` | Ordered checklist: reinstall the current installer, re-test PDF/GIF, English LTR review, memory, network | manual |
 
-Neither script modifies the app or any file; they only read process and network tables. Run them on the installed build whose installer SHA-256 is `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96`.
+Neither script modifies the app or any file; they only read process and network tables. Run them on the installed build whose installer SHA-256 is `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA`.

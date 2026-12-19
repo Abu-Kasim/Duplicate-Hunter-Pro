@@ -1,6 +1,7 @@
 import type { TranslationKey } from "../i18n";
 import { useI18n } from "../i18n";
 import { useNavigation, type PageId } from "../store/navigation";
+import appIcon from "../assets/app-icon.png";
 import { Icon, type IconName } from "./Icon";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
@@ -26,9 +27,7 @@ export function Sidebar() {
     <aside className="flex w-60 shrink-0 flex-col border-e border-border-subtle bg-surface-1">
       <div className="px-5 pb-4 pt-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-bold text-white">
-            DH
-          </div>
+          <img src={appIcon} alt={t("app.name")} className="h-8 w-8 rounded-lg" />
           <p className="text-sm font-semibold leading-tight">{t("app.name")}</p>
         </div>
       </div>

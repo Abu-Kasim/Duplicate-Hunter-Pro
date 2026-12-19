@@ -184,6 +184,15 @@ export const en = {
   "settings.hashWorkers": "Hashing workers",
   "settings.hashWorkersHint":
     "More workers overlap file access and can speed up hashing, but increase disk activity and memory usage (each worker has its own buffer). Allowed range 1–8; default 1.",
+  "settings.about.title": "About the Developer",
+  "settings.about.heading": "👨‍💻 Developer & Contact",
+  "settings.about.developedBy": "Developed by: Abu Kasim",
+  "settings.about.github": "GitHub: github.com/Abu-Kasim",
+  "settings.about.telegram": "Telegram channel: t.me/programs_edditing",
+  "settings.about.blog": "Official blog: filefreesy.blogspot.com",
+  "settings.about.links": "All links: linktr.ee/abukasim",
+  "settings.about.contact": "Direct contact: @Abu_Kasim",
+  "settings.about.version": "Version",
 
   "language.english": "English",
   "language.arabic": "العربية",

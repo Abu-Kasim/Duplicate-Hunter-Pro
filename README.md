@@ -49,7 +49,7 @@
    ```
    Duplicate Hunter Pro_0.1.0_x64-setup.exe
    الإصدار: 0.1.0
-   SHA-256: F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96
+   SHA-256: E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA
    ```
 
 2. تحقق من البصمة قبل التشغيل:
@@ -114,4 +114,4 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets && cargo test
 
 ## الترخيص
 
-لا يوجد ملف ترخيص في هذا المستودع حتى الآن. الحقوق محفوظة للمطور، ولا يُمنح أي ترخيص صريح للاستخدام أو إعادة التوزيع قبل إضافته.
+هذا المشروع مرخّص تحت رخصة **MIT** — انظر ملف [LICENSE](LICENSE).

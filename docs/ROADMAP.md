@@ -149,8 +149,8 @@ phase starts. No phase ships simulated results.
 ## Current build identity (2026-12-19)
 
 - File: `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS, unsigned)
-- Size: 3,292,474 bytes
-- SHA-256: `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96`
+- Size: 3,332,107 bytes
+- SHA-256: `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA`
 - Source: v0.1.0 UI cleanup (Dashboard and Phase 5 placeholder tabs removed; Scan Files is the default page)
 - Build command: `npm run tauri build -- --bundles nsis`
 - Supersedes: `9219DC8F...77F4` and `A0D76EAD...1303CE`; NSIS output is not byte-reproducible
