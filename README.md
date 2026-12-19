@@ -103,21 +103,17 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets && cargo test
 - التفاصيل في [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## المطور والتواصل
+---
 
-👨‍💻 المطور والتواصل
+## 👨‍💻 المطور والتواصل
+- **تطوير:** Abu Kasim
+- **جيت هاب:** [github.com/Abu-Kasim](https://github.com/Abu-Kasim)
+- **قناة التليجرام:** [t.me/programs_edditing](https://t.me/programs_edditing)
+- **المدونة الرسمية:** [filefreesy.blogspot.com](https://filefreesy.blogspot.com)
+- **كافة الروابط:** [linktr.ee/abukasim](https://linktr.ee/abukasim)
+- **للتواصل المباشر:** [@Abu_Kasim](https://t.me/Abu_Kasim)
 
-تطوير: Abu Kasim
-
-جيت هاب: github.com/Abu-Kasim
-
-قناة التليجرام: t.me/programs_edditing
-
-المدونة الرسمية: filefreesy.blogspot.com
-
-كافة الروابط: linktr.ee/abukasim
-
-للتواصل المباشر: @Abu_Kasim
-
+---
 ## الترخيص
 
 هذا المشروع مرخّص تحت رخصة **MIT** — انظر ملف [LICENSE](LICENSE).
