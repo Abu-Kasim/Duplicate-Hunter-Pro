@@ -7,8 +7,8 @@ Installer for all tests:
 
 ```
 src-tauri\target\release\bundle\nsis\Duplicate Hunter Pro_0.1.0_x64-setup.exe
-SHA-256 A0D76EAD6FD94E0FD37953A2A375D1771C1E1ADE76371DB85D110845A51303CE
-size 3,293,891 bytes
+SHA-256 F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96
+size 3,292,474 bytes
 ```
 
 ## A. Reinstall the current build (required first)

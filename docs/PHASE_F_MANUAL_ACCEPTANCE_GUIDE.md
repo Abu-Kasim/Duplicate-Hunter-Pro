@@ -140,6 +140,6 @@ Two owner-run scripts were added for the remaining human checks. They are not ru
 | --- | --- | --- |
 | `scripts/phase_f/measure-preview-memory.ps1` | Samples working set and private bytes (app + WebView2 children) at each manually completed preview cycle and writes a timestamped CSV | `pwsh -NoProfile -File scripts/phase_f/measure-preview-memory.ps1 -Cycles 25` (then 50) |
 | `scripts/phase_f/monitor-network.ps1` | Samples TCP/UDP endpoints of the app process tree, flags non-loopback endpoints as EXTERNAL, writes a CSV | `pwsh -NoProfile -File scripts/phase_f/monitor-network.ps1 -DurationSeconds 180` while using the app |
-| `scripts/phase_f/OWNER_CHECKLIST.md` | Ordered checklist: reinstall A0D76EAD, re-test PDF/GIF, English LTR review, memory, network | manual |
+| `scripts/phase_f/OWNER_CHECKLIST.md` | Ordered checklist: reinstall the current installer, re-test PDF/GIF, English LTR review, memory, network | manual |
 
 Neither script modifies the app or any file; they only read process and network tables. Run them on the installed build whose installer SHA-256 is `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96`.
