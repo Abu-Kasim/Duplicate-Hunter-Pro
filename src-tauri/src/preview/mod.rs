@@ -348,6 +348,7 @@ fn preview_image(bytes: &[u8], limits: &PreviewLimits) -> PreviewContent {
         image::ImageFormat::Jpeg => ("image/jpeg", true),
         image::ImageFormat::WebP => ("image/webp", true),
         image::ImageFormat::Bmp => ("image/bmp", true),
+        image::ImageFormat::Gif => ("image/gif", true),
         _ => ("", false),
     };
     if !accepted {
@@ -411,7 +412,7 @@ fn media_url(file_id: i64) -> String {
 fn is_image_extension(extension: Option<&str>) -> bool {
     matches!(
         extension,
-        Some("png") | Some("jpg") | Some("jpeg") | Some("webp") | Some("bmp")
+        Some("png") | Some("jpg") | Some("jpeg") | Some("webp") | Some("bmp") | Some("gif")
     )
 }
 
@@ -482,6 +483,7 @@ mod tests {
             ("jpg", image::ImageFormat::Jpeg, "image/jpeg"),
             ("webp", image::ImageFormat::WebP, "image/webp"),
             ("bmp", image::ImageFormat::Bmp, "image/bmp"),
+            ("gif", image::ImageFormat::Gif, "image/gif"),
         ] {
             let path = directory.path().join(format!("sample.{extension}"));
             save_image(&path, format);
