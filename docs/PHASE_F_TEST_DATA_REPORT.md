@@ -136,3 +136,36 @@ and the decoders actually opened (`rawvideo`, `araw`, `avcodec`, `faad`,
 - Rendering/playback inside the real WebView2 window (guide: `docs/PHASE_F_MANUAL_ACCEPTANCE_GUIDE.md`).
 - WebM video playback (no video track could be produced).
 - Arabic text layer in PDF (rasterized by design).
+
+---
+
+## 7. Independent verification of the GUI scan (71 groups / 142 files)
+
+This section covers the GUI scan of `C:\DHP-Test-Data\Documents\001` (not the dataset above). The figure was computed with PowerShell 7 and SHA-256 via `Get-FileHash` - fully independent of the application's BLAKE3:
+
+```powershell
+$dir = 'C:\DHP-Test-Data\Documents\001'
+$rows = Get-ChildItem $dir -Recurse -File -Force | ForEach-Object {
+    [pscustomobject]@{
+        Rel  = $_.FullName.Substring($dir.Length + 1)
+        Size = $_.Length
+        Sha  = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+    }
+}
+$groups = $rows | Group-Object Sha | Where-Object { $_.Count -ge 2 }
+"total files: $($rows.Count)"
+"duplicate groups: $($groups.Count)"
+"duplicate files: $(($groups | Measure-Object Count -Sum).Sum)"
+"unique contents: $(($rows | Group-Object Sha | Where-Object Count -eq 1).Count)"
+```
+
+Real output (with `-Force` so hidden files are included, as the application does):
+
+```
+total files: 142
+duplicate groups: 71
+duplicate files: 142
+unique contents: 0
+```
+
+The first run without `-Force` reported 140 files / 70 groups; the difference is exactly two hidden 4,096-byte macOS resource files (`._*.mp3`), which form one more identical pair. The application reported 142 files and 71 groups, matching the `-Force` computation exactly. Every group is a pair (142 = 71 x 2).

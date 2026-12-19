@@ -230,3 +230,76 @@ New validation installer identity (supersedes the previous one):
 Regression after the fix: 155 Rust passed / 0 failed, clippy 0 warnings, `cargo audit` exit 0. Vitest: 25 passed on rerun; one PreviewStress test failed once and passed on immediate rerun twice - a timing-flaky stress test, not reproducible, worth stabilizing later.
 
 Also verified in the GUI during this round: quarantine -> restore of a duplicate copy (explicit confirmation both ways; the restored file's SHA-256 matched exactly), and the Arabic PDF rendering.
+
+---
+
+## Addendum 3 (2026-12-19) - Phase F closure: technical verification
+
+### Task 1 - post-fix regression (real output)
+
+| Command | Real result |
+| --- | --- |
+| `cargo test` | **155 passed, 0 failed, 18 ignored** (15 test binaries) |
+| `cargo clippy --all-targets` | **0 warnings, 0 errors** |
+| `cargo audit` | **exit code 0** |
+| `npm test` | **7 files passed, 25 tests passed** |
+
+The 155 Rust + 25 Vitest baseline holds exactly after `f439e4e`. No delta.
+
+### Task 2 - installer-to-commit verification (real output)
+
+`
+git diff --stat f439e4e..HEAD -- src-tauri/src src
+(empty - production code identical to f439e4e)
+`
+
+The only changes after `f439e4e` are documentation (`2a9f97d`). The working tree is clean for production code. Therefore the installer `A0D76EAD...1303CE` (built from `f439e4e`) represents the current branch production code.
+
+### Completed by the agent vs pending human owner
+
+| Item | State |
+| --- | --- |
+| Regression matrix re-run | COMPLETED |
+| Installer matches the branch production code | VERIFIED |
+| 71-group calculation documented reproducibly | COMPLETED (`PHASE_F_TEST_DATA_REPORT.md` section 7) |
+| Owner memory script | PREPARED, parse-checked, NOT RUN |
+| Owner network script | PREPARED, parse-checked, NOT RUN |
+| Owner checklist | WRITTEN (`scripts/phase_f/OWNER_CHECKLIST.md`) |
+| Reinstall A0D76EAD | PENDING OWNER |
+| English LTR visual review | PENDING OWNER |
+| PDF/GIF re-test on the installed build | PENDING OWNER |
+| 25/50 preview memory cycles | PENDING OWNER |
+| Network monitoring during use | PENDING OWNER |
+| Final Phase F acceptance | PENDING OWNER |
+| Merge to `main` and final installer | PENDING OWNER |
+
+### Exact commands the owner must run next
+
+`powershell
+# 1. verify the installer identity
+Get-FileHash "src-tauri\target\release\bundle\nsis\Duplicate Hunter Pro_0.1.0_x64-setup.exe" -Algorithm SHA256
+# expected: A0D76EAD6FD94E0FD37953A2A375D1771C1E1ADE76371DB85D110845A51303CE
+
+# 2. install it (per-user), launch from the Start Menu
+
+# 3. memory across preview cycles (one terminal, app open)
+pwsh -NoProfile -File scripts/phase_f/measure-preview-memory.ps1 -Cycles 25
+pwsh -NoProfile -File scripts/phase_f/measure-preview-memory.ps1 -Cycles 50
+
+# 4. network while using the app
+pwsh -NoProfile -File scripts/phase_f/monitor-network.ps1 -DurationSeconds 180
+
+# 5. follow scripts/phase_f/OWNER_CHECKLIST.md for LTR, PDF/GIF re-test and results
+`
+
+### Recommended go/no-go criterion
+
+**GO** - accept Phase F, merge `feature/multiformat-preview` into `main` and build the final installer - only if all of the following are true:
+
+1. English LTR review PASS: no clipped text, no overlapping controls.
+2. PDF and GIF previews PASS on the installed A0D76EAD build.
+3. Memory: both runs completed; no linear unbounded growth between 25 and 50 cycles (the 25->50 increase should be clearly smaller than the baseline->25 increase), no JS or Rust errors.
+4. Network: zero EXTERNAL endpoints during scan, preview, export, quarantine and restore.
+5. No file was changed, lost or moved without an explicit operation.
+
+**NO-GO** if any check FAILs, any file is lost or silently changed, any external connection is unexplained, or the application crashes.

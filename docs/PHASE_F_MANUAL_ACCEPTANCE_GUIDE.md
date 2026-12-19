@@ -131,3 +131,15 @@ shows a different file than the selected one, or the database reports errors.
 For each test: the result state, what you actually saw (screenshot when possible),
 and for FAIL the exact reproduction steps. Do not mark anything PASS that you did
 not observe yourself - automated tests are not GUI acceptance.
+
+## 9. Phase F closure scripts (`scripts/phase_f/`)
+
+Two owner-run scripts were added for the remaining human checks. They are not run by the agent.
+
+| File | Purpose | Usage |
+| --- | --- | --- |
+| `scripts/phase_f/measure-preview-memory.ps1` | Samples working set and private bytes (app + WebView2 children) at each manually completed preview cycle and writes a timestamped CSV | `pwsh -NoProfile -File scripts/phase_f/measure-preview-memory.ps1 -Cycles 25` (then 50) |
+| `scripts/phase_f/monitor-network.ps1` | Samples TCP/UDP endpoints of the app process tree, flags non-loopback endpoints as EXTERNAL, writes a CSV | `pwsh -NoProfile -File scripts/phase_f/monitor-network.ps1 -DurationSeconds 180` while using the app |
+| `scripts/phase_f/OWNER_CHECKLIST.md` | Ordered checklist: reinstall A0D76EAD, re-test PDF/GIF, English LTR review, memory, network | manual |
+
+Neither script modifies the app or any file; they only read process and network tables. Run them on the installed build whose installer SHA-256 is `A0D76EAD6FD94E0FD37953A2A375D1771C1E1ADE76371DB85D110845A51303CE`.
