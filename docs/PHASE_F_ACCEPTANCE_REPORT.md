@@ -189,3 +189,27 @@ the owner's GUI acceptance run using the guide above; if every test is PASS or
 documented, accept Phase F, then merge the branch and rebuild the final
 installer. If a test is FAIL, send the exact reproduction steps and the fix will
 be limited to that defect with a regression run.
+
+---
+
+## Addendum (2026-12-19, after the first real GUI preview tests)
+
+The first GUI preview tests found a real defect: pdf.js could not open any PDF in the WebView2 window ("تعذر فتح ملف PDF"), although the backend PDF tests passed. Reproduced with a valid 3-page PDF.
+
+**Root cause:** the `dhpmedia` protocol responses had no `Access-Control-Allow-Origin`. The page origin (`tauri.localhost`) differs from the protocol origin (`dhpmedia.localhost`); `<video>`/`<audio>` do not enforce CORS, but `fetch()` (used by pdf.js) does. A CSP-only change (`connect-src` + `http://dhpmedia.localhost`) did **not** fix it by itself - verified by rebuilding and retesting.
+
+**Fix (commit `f56a336`, 2 files):**
+- `src-tauri/src/lib.rs`: add `Access-Control-Allow-Origin: *` to dhpmedia responses.
+- `src-tauri/tauri.conf.json`: allow the media origin in `connect-src` (defensive).
+
+**Verified after the fix in the real window:** PDF page 1/3 renders, next-page navigation renders 2/3, zoom controls present.
+
+**Regression after the fix:** 155 Rust tests passed / 0 failed, 25 Vitest passed, clippy 0 warnings, `cargo audit` exit 0.
+
+**New validation installer identity (supersedes the one in section 3):**
+- File: `Duplicate Hunter Pro_0.1.0_x64-setup.exe`
+- Size: 3,280,316 bytes
+- SHA-256: `37C0518203E52C8EFDFE852CF5738CE65EF79A99EE6E34A78FB22E680F12EB23`
+- Source: `f56a336` on `feature/multiformat-preview`, unsigned.
+
+Still not verified: Arabic PDF rendering, GIF animation, text preview, rapid switching, quarantine/restore/purge GUI flow, RTL/LTR visual review.
