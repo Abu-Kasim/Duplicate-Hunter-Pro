@@ -1,5 +1,10 @@
 # Phase F - Acceptance Report
 
+> **Cumulative report.** Later addenda supersede earlier fingerprints.
+> **Current installer identity: see Addendum 6** (SHA-256
+> `E4F702A958230444B234FA84CB06493DADCEFDEA3371D6DBF47E9ECF15F5C6EA`, 3,332,107 bytes).
+> Earlier hashes appear only as dated historical records.
+
 Date: 2026-12-19
 Branch: `feature/multiformat-preview` (not merged into `main`)
 Scope: Phase F only (test data, media generation, risk closure). No production code changed.
@@ -373,7 +378,7 @@ Phase F is still NOT accepted; the owner's GUI checks (now on this build) remain
 
 ### History scrub
 
-- Backup before the rewrite: `<USERPROFILE>\Documents\DHP-pre-scrub-backup.bundle` (851,522 bytes, verified complete).
+- Backup before the rewrite: `Documents\DHP-pre-scrub-backup.bundle` (851,522 bytes, verified complete) - kept outside the repository.
 - Tool: `git filter-branch --tree-filter` (git-filter-repo is not installed), replacing only `<USERPROFILE>` / `<USERPROFILE>` with `C:\DHP-Test-Data` / `C:/DHP-Test-Data` across all commits, branches and tags.
 - All commit hashes changed (old refs removed after verification; the bundle keeps the old history).
 - Verification: `git log --all -p -S "<USERPROFILE>" -- .` and the forward-slash form return no commits. Public links are preserved: `github.com/Abu-Kasim` and `@Abu_Kasim` still present.
