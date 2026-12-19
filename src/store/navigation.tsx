@@ -1,14 +1,11 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
-export type PageId =
-  | "dashboard"
-  | "scan"
-  | "results"
-  | "images"
-  | "video"
-  | "quarantine"
-  | "history"
-  | "settings";
+/**
+ * v0.1.0 exposes only the working sections. Dashboard and the Phase 5
+ * placeholders (image similarity, video analysis) were removed by owner
+ * decision; Git history keeps them for future work.
+ */
+export type PageId = "scan" | "results" | "quarantine" | "history" | "settings";
 
 interface NavigationContextValue {
   activePage: PageId;
@@ -26,7 +23,7 @@ const NavigationContext = createContext<NavigationContextValue | null>(null);
  * pages are switched in memory and can later be backed by a router.
  */
 export function NavigationProvider({ children }: { children: ReactNode }) {
-  const [activePage, setActivePage] = useState<PageId>("dashboard");
+  const [activePage, setActivePage] = useState<PageId>("scan");
   const [resultsScanId, setResultsScanId] = useState<number | null>(null);
 
   const value = useMemo<NavigationContextValue>(

@@ -1,21 +1,15 @@
 import type { ComponentType } from "react";
 import { Sidebar } from "../components/Sidebar";
-import { DashboardPage } from "../pages/DashboardPage";
 import { HistoryPage } from "../pages/HistoryPage";
-import { ImageSimilarityPage } from "../pages/ImageSimilarityPage";
 import { QuarantinePage } from "../pages/QuarantinePage";
 import { ResultsPage } from "../pages/ResultsPage";
 import { ScanPage } from "../pages/ScanPage";
 import { SettingsPage } from "../pages/SettingsPage";
-import { VideoAnalysisPage } from "../pages/VideoAnalysisPage";
 import { useNavigation, type PageId } from "../store/navigation";
 
 const PAGE_COMPONENTS: Record<PageId, ComponentType> = {
-  dashboard: DashboardPage,
   scan: ScanPage,
   results: ResultsPage,
-  images: ImageSimilarityPage,
-  video: VideoAnalysisPage,
   quarantine: QuarantinePage,
   history: HistoryPage,
   settings: SettingsPage,

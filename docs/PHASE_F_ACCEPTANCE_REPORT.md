@@ -339,3 +339,30 @@ Why the hash differs from `A0D76EAD...1303CE`: the production source is identica
 Pre-build baseline re-run for this build: 155 Rust passed / 0 failed / 18 ignored, 25 Vitest passed, clippy 0 warnings, `cargo audit` exit 0.
 
 Phase F is still NOT accepted: the owner's GUI checks remain (see `scripts/phase_f/OWNER_CHECKLIST.md`).
+
+---
+
+## Addendum 5 (2026-12-19) - v0.1.0 UI scope cleanup and rebuild
+
+Owner decision: the Dashboard page and the Phase 5 placeholder tabs (Image Similarity, Video Analysis) are removed from the v0.1.0 UI. Scan Files is the default landing page. Visible navigation: Scan Files, Duplicate Results, Quarantine, Scan History, Settings.
+
+Changes (commit in this session, branch `feature/multiformat-preview`):
+- `src/store/navigation.tsx`: PageId reduced to the five sections; default `scan`.
+- `src/app/Shell.tsx`, `src/components/Sidebar.tsx`, `src/components/Icon.tsx`: removed the three entries and their icons.
+- Deleted: `DashboardPage.tsx`, `ImageSimilarityPage.tsx`, `VideoAnalysisPage.tsx`, `PlaceholderPanel.tsx`, `hooks/useAppInfo.ts`.
+- `src/i18n/en.ts` / `ar.ts`: 23 orphaned keys removed from each (nav, dashboard, images, video, common placeholders).
+- New `src/app/App.test.tsx`: asserts the default page is Scan Files, the sidebar has exactly the five working sections, and Dashboard/Phase 5 tabs are not reachable.
+
+Real verification:
+- `npm run typecheck`: exit 0.
+- `npm test`: **8 files, 28 tests passed** (baseline 25 + 3 new).
+- `npm run build`: success (one informational Vite chunk-size warning).
+- `cargo test`: **155 passed, 0 failed, 18 ignored**.
+- `cargo clippy --all-targets`: 0 warnings. `cargo audit`: exit 0.
+
+New installer identity (supersedes every earlier fingerprint):
+- Size: 3,292,474 bytes
+- SHA-256: `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96`
+- Built with `npm run tauri build -- --bundles nsis` from this UI-cleanup commit, unsigned.
+
+Phase F is still NOT accepted; the owner's GUI checks (now on this build) remain.

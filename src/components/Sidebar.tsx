@@ -11,11 +11,8 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "dashboard", labelKey: "nav.dashboard", icon: "dashboard" },
   { id: "scan", labelKey: "nav.scan", icon: "scan" },
   { id: "results", labelKey: "nav.results", icon: "results" },
-  { id: "images", labelKey: "nav.images", icon: "images" },
-  { id: "video", labelKey: "nav.video", icon: "video" },
   { id: "quarantine", labelKey: "nav.quarantine", icon: "quarantine" },
   { id: "history", labelKey: "nav.history", icon: "history" },
   { id: "settings", labelKey: "nav.settings", icon: "settings" },

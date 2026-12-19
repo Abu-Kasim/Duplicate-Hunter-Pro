@@ -149,10 +149,19 @@ phase starts. No phase ships simulated results.
 ## Current build identity (2026-12-19)
 
 - File: `Duplicate Hunter Pro_0.1.0_x64-setup.exe` (NSIS, unsigned)
-- Size: 3,293,738 bytes
-- SHA-256: `9219DC8F71AEBAD195875C51C711ECBB7B80785657C65975BC7C3F8DF3AA77F4`
-- Source: production code identical to `f439e4e` (HEAD `9088212` at build time)
+- Size: 3,292,474 bytes
+- SHA-256: `F4B987096F8DA306B0B7D069993A2EFA4143E10962E76BEF4FEE457482946D96`
+- Source: v0.1.0 UI cleanup (Dashboard and Phase 5 placeholder tabs removed; Scan Files is the default page)
 - Build command: `npm run tauri build -- --bundles nsis`
-- Supersedes: `A0D76EAD...1303CE` (3,293,891 bytes); NSIS output is not byte-reproducible
-  (embedded timestamps), so the hash changes on every rebuild of the same source.
+- Supersedes: `9219DC8F...77F4` and `A0D76EAD...1303CE`; NSIS output is not byte-reproducible
+  (embedded timestamps), so the hash changes on every rebuild.
 - Phase F acceptance is still pending the owner's GUI checks.
+
+## v0.1.0 UI scope decision (2026-12-19, owner)
+
+- The Dashboard page is removed from v0.1.0: Scan Files is the default landing page.
+- The Phase 5 placeholder tabs (Image Similarity, Video Analysis) are removed from the
+  v0.1.0 UI until Phase 5 is actually implemented. Visible navigation is limited to the
+  working sections: Scan Files, Duplicate Results, Quarantine, Scan History, Settings.
+- The working preview (image, GIF, audio, video, PDF, text) is unchanged.
+- Git history preserves the removed pages, icons and translation keys for future Phase 5 work.

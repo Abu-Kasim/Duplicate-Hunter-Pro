@@ -6,17 +6,12 @@ export const en = {
   "app.name": "Duplicate Hunter Pro",
   "app.tagline": "Find duplicates with precision. Prove the match. Manage files safely.",
 
-  "nav.dashboard": "Dashboard",
   "nav.scan": "Scan Files",
   "nav.results": "Duplicate Results",
-  "nav.images": "Image Similarity",
-  "nav.video": "Video Analysis",
   "nav.quarantine": "Quarantine",
   "nav.history": "Scan History",
   "nav.settings": "Settings",
 
-  "common.phase": "Phase",
-  "common.notImplemented": "Not implemented yet",
   "common.plannedIn": "Planned for",
   "common.loading": "Loading…",
   "common.backendUnavailable": "Desktop backend unavailable",
@@ -24,18 +19,6 @@ export const en = {
     "This interface is running in a browser preview. Start the desktop app with `npm run tauri dev` to connect to the Rust backend.",
   "common.close": "Close",
   "common.cancel": "Cancel",
-
-  "dashboard.title": "Dashboard",
-  "dashboard.description": "Application status and scan overview.",
-  "dashboard.backendStatus": "Backend status",
-  "dashboard.connected": "Connected",
-  "dashboard.engineStatus": "Scanner engine",
-  "dashboard.engineReady": "Available",
-  "dashboard.engineReadyHint": "Directory scanning is available on the Scan Files page.",
-  "dashboard.storageSummary": "Storage summary",
-  "dashboard.noScansYet": "No scans yet",
-  "dashboard.noScansYetHint": "Run your first scan to see duplicate groups and recoverable space here.",
-  "dashboard.startScan": "Start a scan",
 
   "scan.title": "Scan Files",
   "scan.description": "Choose folders or drives, exclusions and options.",
@@ -150,15 +133,6 @@ export const en = {
   "results.quarantineMoved": "file(s) moved to quarantine.",
   "results.desktopOnly":
     "Results are stored in the desktop application's database and are only available there.",
-
-  "images.title": "Image Similarity",
-  "images.description": "Visually similar images found with perceptual hashes.",
-  "images.planned": "Perceptual hashing (aHash, dHash, pHash) and side-by-side comparison arrive in Phase 5.",
-  "images.notProof": "Visual similarity is not proof that two files are identical.",
-
-  "video.title": "Video Analysis",
-  "video.description": "Video metadata and similarity analysis.",
-  "video.planned": "FFmpeg-based metadata extraction and representative-frame comparison arrive in Phase 5.",
 
   "quarantine.title": "Quarantine",
   "quarantine.description": "Files moved aside safely; restore is always available.",

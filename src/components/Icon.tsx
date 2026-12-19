@@ -1,24 +1,13 @@
 import type { ReactNode } from "react";
 
 export type IconName =
-  | "dashboard"
   | "scan"
   | "results"
-  | "images"
-  | "video"
   | "quarantine"
   | "history"
   | "settings";
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
-  dashboard: (
-    <>
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-    </>
-  ),
   scan: (
     <>
       <circle cx="11" cy="11" r="7" />
@@ -29,19 +18,6 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <rect x="8" y="8" width="12" height="12" rx="2" />
       <path d="M16 4H6a2 2 0 0 0-2 2v10" />
-    </>
-  ),
-  images: (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <circle cx="9" cy="10" r="1.5" />
-      <path d="m3 17 5-5 4 4 3-3 6 6" />
-    </>
-  ),
-  video: (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m10 9 5 3-5 3z" />
     </>
   ),
   quarantine: (

@@ -8,17 +8,12 @@ export const ar: Record<TranslationKey, string> = {
   "app.name": "Duplicate Hunter Pro",
   "app.tagline": "اكتشف التكرار بدقة، أثبت التطابق، وأدر ملفاتك بأمان.",
 
-  "nav.dashboard": "الرئيسية",
   "nav.scan": "فحص الملفات",
   "nav.results": "نتائج التكرار",
-  "nav.images": "تشابه الصور",
-  "nav.video": "تحليل الفيديو",
   "nav.quarantine": "الحجر المؤقت",
   "nav.history": "سجل الفحوصات",
   "nav.settings": "الإعدادات",
 
-  "common.phase": "المرحلة",
-  "common.notImplemented": "غير منفّذ بعد",
   "common.plannedIn": "مخطط له في",
   "common.loading": "جارٍ التحميل…",
   "common.backendUnavailable": "الخلفية المكتبية غير متاحة",
@@ -26,18 +21,6 @@ export const ar: Record<TranslationKey, string> = {
     "هذه الواجهة تعمل في معاينة المتصفح. شغّل التطبيق المكتبي بالأمر `npm run tauri dev` للاتصال بمحرك Rust.",
   "common.close": "إغلاق",
   "common.cancel": "إلغاء",
-
-  "dashboard.title": "الرئيسية",
-  "dashboard.description": "حالة التطبيق ونظرة عامة على الفحوصات.",
-  "dashboard.backendStatus": "حالة الخلفية",
-  "dashboard.connected": "متصل",
-  "dashboard.engineStatus": "محرك الفحص",
-  "dashboard.engineReady": "متاح",
-  "dashboard.engineReadyHint": "فحص المجلدات متاح من صفحة فحص الملفات.",
-  "dashboard.storageSummary": "ملخص التخزين",
-  "dashboard.noScansYet": "لا توجد فحوصات بعد",
-  "dashboard.noScansYetHint": "شغّل أول فحص لتظهر هنا مجموعات الملفات المكررة والمساحة القابلة للاستعادة.",
-  "dashboard.startScan": "بدء فحص",
 
   "scan.title": "فحص الملفات",
   "scan.description": "اختر المجلدات أو الأقراص والاستثناءات والخيارات.",
@@ -152,15 +135,6 @@ export const ar: Record<TranslationKey, string> = {
   "results.quarantineMoved": "ملف(ات) نُقلت إلى الحجر المؤقت.",
   "results.desktopOnly":
     "النتائج محفوظة في قاعدة بيانات التطبيق المكتبي ولا تتاح إلا هناك.",
-
-  "images.title": "تشابه الصور",
-  "images.description": "صور متشابهة بصرياً وُجدت عبر البصمات الإدراكية.",
-  "images.planned": "البصمات الإدراكية (aHash, dHash, pHash) والمقارنة جنباً إلى جنب تصل في المرحلة الخامسة.",
-  "images.notProof": "التشابه البصري ليس دليلاً على أن الملفين متطابقان.",
-
-  "video.title": "تحليل الفيديو",
-  "video.description": "بيانات الفيديو والمقارنة البصرية.",
-  "video.planned": "استخراج بيانات الفيديو عبر FFmpeg ومقارنة الإطارات التمثيلية تصل في المرحلة الخامسة.",
 
   "quarantine.title": "الحجر المؤقت",
   "quarantine.description": "ملفات نُقلت جانباً بأمان مع إمكانية الاستعادة دائماً.",
