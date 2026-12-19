@@ -55,7 +55,16 @@ pub fn run() {
                 range,
                 request.method() != tauri::http::Method::HEAD,
             ) {
-                Ok(response) => response,
+                Ok(mut response) => {
+                    // The page origin (tauri.localhost) differs from this
+                    // protocol origin (dhpmedia.localhost); fetch() such as
+                    // pdf.js needs CORS on the response. Media elements do not.
+                    response.headers_mut().insert(
+                        "access-control-allow-origin",
+                        tauri::http::HeaderValue::from_static("*"),
+                    );
+                    response
+                }
                 Err(error) => tauri::http::Response::builder()
                     .status(500)
                     .body(error.to_string().into_bytes())
